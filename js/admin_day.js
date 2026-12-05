@@ -401,6 +401,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const generateBookedCardHtml = (b, cssClass) => {
       const typesArr = b.supply_types?.length ? b.supply_types : [b.supply_type];
+      const isPulsReturnBe = isPulsReturnBooking(b);
+      const cardClasses = `slot-box ${cssClass}${isPulsReturnBe ? ' puls-return-be-booked' : ''}`;
       const iconsHtml = typesArr.map(t => {
         const title = String(t) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyTypes[t] || t);
         const icon = getSupplyIcon(t, title);
@@ -422,7 +424,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }));
 
       return `
-        <div class="slot-box ${cssClass}" data-info="${dataStr}" data-chat-booking-id="${escapeHtml(b.id)}">
+        <div class="${cardClasses}" data-info="${dataStr}" data-chat-booking-id="${escapeHtml(b.id)}">
           <div class="sb-header"><div class="sb-title" title="${escapeHtml(compName)}">${escapeHtml(compName)}</div><button class="btn-dots" type="button" aria-label="Детали записи">⋮</button></div>
           <div class="sb-icons"><div style="display:flex; gap:4px; font-size:16px;">${iconsHtml}</div><div class="sb-status-icons"><span class="sb-booking-actions">${verifyHtml}${chatLinkHtml}</span>${tkHtml}</div></div>
           <div class="card-actions" data-id="${escapeHtml(b.id)}">

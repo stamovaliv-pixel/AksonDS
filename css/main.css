@@ -216,14 +216,17 @@ body {
 .puls-extra-hour-block { border: 1px dashed rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .035); }
 .puls-extra-booked { border-color: rgba(139, 92, 246, .45) !important; }
 
-/* Lightweight outline pictogram for PULSE return-from-BE bookings. */
+/* PULSE return-from-BE cards use a dedicated violet top stripe. */
+.slot-box.puls-return-be-booked { border-top-color: #8b5cf6 !important; }
+
+/* Lightweight colored outline pictogram for PULSE return-from-BE bookings. */
 .puls-return-be-icon {
   display: inline-block;
   width: 16px;
   height: 16px;
   flex: 0 0 16px;
-  color: #64748b;
-  opacity: .9;
+  color: #8b72c7;
+  opacity: .92;
   vertical-align: -3px;
   pointer-events: none;
 }
@@ -232,4 +235,9 @@ body {
   height: 17px;
   flex-basis: 17px;
   vertical-align: middle;
+}
+
+/* Slightly brighter accent in the card, while keeping the pictogram visually light. */
+.slot-box.puls-return-be-booked .puls-return-be-icon {
+  color: #8b5cf6;
 }
