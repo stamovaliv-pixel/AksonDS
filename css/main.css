@@ -210,3 +210,9 @@ body {
 /* v4.1: dates blocked by an administrator */
 .day-cell.date-excluded { background: #fff1f2 !important; opacity: .7; }
 .day-cell.date-excluded::after { content: "Закрыто"; display:block; color:#be123c; font-size:10px; font-weight:700; margin-top:2px; }
+
+
+/* PULSE return-from-BE slots outside the standard DockSlot timetable. */
+.puls-extra-hour-block { border: 1px dashed rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .035); }
+.puls-extra-hour-block .hour-period-label::after { content: ' · вне стандартного графика'; color: #8b5cf6; font-size: 11px; font-weight: 600; }
+.puls-extra-booked { border-color: rgba(139, 92, 246, .45) !important; }

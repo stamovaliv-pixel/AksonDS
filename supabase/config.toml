@@ -1,0 +1,5 @@
+[functions.puls-dockslot]
+verify_jwt = false
+
+[functions.dockslot-puls-sync]
+verify_jwt = true

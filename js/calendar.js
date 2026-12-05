@@ -175,6 +175,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const n = String(name ?? '').toLowerCase();
 
     if (key === 'orders_im' || n.includes('им')) return '📦';
+    if (key === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
     if (key === 'return' || n.includes('возврат')) return '↩️';
     if (key === 'mix' || n.includes('микс')) return '🔀';
     if (n.includes('сток')) return '🏭';

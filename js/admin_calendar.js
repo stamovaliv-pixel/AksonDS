@@ -132,8 +132,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   `;
   document.head.appendChild(styleBlock);
 
+  const isPulsReturnBooking = (booking) => {
+    const types = Array.isArray(booking?.supply_types) && booking.supply_types.length
+      ? booking.supply_types.map(String)
+      : [String(booking?.supply_type || '')];
+    return types.length === 1 && types[0] === 'puls_return_be';
+  };
+
   const getSupplyIcon = (id, name) => {
     const n = (name || '').toLowerCase();
+    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
@@ -161,7 +169,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const el = document.getElementById(containerId);
     if (!el || !settings.supply_types) return;
     el.replaceChildren();
-    settings.supply_types.forEach(st => {
+    settings.supply_types.filter(st => String(st.id) !== 'puls_return_be' && !st.integration_only).forEach(st => {
       const label = document.createElement('label');
       label.className = 'checkbox-label';
       label.style.cssText = 'display:flex; align-items:center; gap:4px; cursor:pointer; white-space:nowrap;';
@@ -217,7 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const normalizeSupplyTypeName = (value) => String(value || '').trim().toLocaleLowerCase('ru-RU');
   const isReturnSupplyType = (value) => {
     const type = (settings.supply_types || []).find(item => String(item.id ?? '') === String(value ?? ''));
-    return String(value || '').toLowerCase() === 'return' || normalizeSupplyTypeName(type?.name || value).includes('возврат');
+    return String(value || '') !== 'puls_return_be' && (String(value || '').toLowerCase() === 'return' || normalizeSupplyTypeName(type?.name || value).includes('возврат'));
   };
   const extractVzuDocuments = (comment) => (window.DockSlotVzuDocuments?.extractNumbers(comment) || [])
     .map((number) => `ВЗУ - ${number}`);
@@ -577,7 +585,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         const dataStr = encodeURIComponent(JSON.stringify({
           id: b.id, profileId: b.profile_id, date: b.slot_date, hour: b.slot_hour, doc: b.order_number,
-          sTypesRaw: b.supply_types || [b.supply_type], oTypeRaw: b.order_type,
+          sTypesRaw: b.supply_types?.length ? b.supply_types : [b.supply_type], oTypeRaw: b.order_type,
           is_tk: b.is_tk, comment: b.comment, registry_file_url: b.registry_file_url,
           fullCompany: `${b.profiles.company_name} (ИНН: ${b.profiles.inn})`
         }));
@@ -626,7 +634,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     document.getElementById('mId').value = data.id;
     document.getElementById('mDate').value = data.date;
-    document.getElementById('mHour').value = data.hour;
+    const editHour = document.getElementById('mHour');
+    if (editHour && !Array.from(editHour.options).some(option => Number(option.value) === Number(data.hour))) {
+      const currentOption = document.createElement('option');
+      currentOption.value = String(data.hour);
+      currentOption.textContent = `${String(data.hour).padStart(2, '0')}:00 - ${String(Number(data.hour) + 1).padStart(2, '0')}:00 (вне стандартного графика)`;
+      editHour.appendChild(currentOption);
+    }
+    if (editHour) editHour.value = String(data.hour);
     document.getElementById('mDoc').value = data.doc;
     document.getElementById('mOrderType').value = ['order', 'upd', 'etrn'].includes(data.oTypeRaw) ? data.oTypeRaw : 'order';
     document.getElementById('mCompany').innerText = data.fullCompany;
@@ -648,6 +663,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
+    const editSupplyGroup = document.getElementById('mSupplyTypesGroup');
+    if (data.sTypesRaw.includes('puls_return_be') && editSupplyGroup && !editSupplyGroup.querySelector('input[value="puls_return_be"]')) {
+      const integrationType = document.createElement('input');
+      integrationType.type = 'checkbox';
+      integrationType.value = 'puls_return_be';
+      integrationType.checked = true;
+      integrationType.hidden = true;
+      integrationType.dataset.integrationOnly = 'true';
+      editSupplyGroup.appendChild(integrationType);
+    }
     document.querySelectorAll('#mSupplyTypesGroup input').forEach(cb => {
       cb.checked = data.sTypesRaw.includes(cb.value);
     });

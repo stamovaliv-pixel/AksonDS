@@ -1,24 +1,24 @@
-DOXI 2.0.1 — ATTACHMENT ANALYSIS PATCH
+PATCH FOR: AksonDS-main
+Base: user-uploaded original project archive
+Purpose: apply PULSE <-> DockSlot integration changes
 
-Base: DOXI 2.0 MULTIROLE PATCH. Existing role model and booking action flow retained.
-Copy these relative paths to the project root:
-README_DOXI_2_0_1_ATTACHMENT_ANALYSIS_RU.md | 7317 bytes | sha256 06d5df9f5376db580f4138466e082789fb11c91cbef5f8499df0dffd6d30d555
-app/admin_calendar.html | 28974 bytes | sha256 6f81312cca4b8e7f45247ecc33f5421394ff7cf30c453ba40935529dea4d1f71
-app/admin_day.html | 30207 bytes | sha256 cc028f9ba035cf9a50116946a17ea4e2328fc844acefe856536f1ddb400fe7b1
-app/admin_overview.html | 20023 bytes | sha256 55e9eb6d18bf92fb8e7f4c432d0437c3df0416630438387243ed54e9fca6b828
-app/ai_ds_management.html | 23370 bytes | sha256 32488b3e78dc6db2a99a32cb300e3d9f1f7572ecd2830a27163aa475ba24b399
-app/analytics.html | 10238 bytes | sha256 2b79adf5f64d8703c5107c0d6c1169565a8f0fbc3ffc774e0342a3d9e66961f2
-app/calendar.html | 13251 bytes | sha256 649bf3deb0f8a3bf40ed8d2589ae3075a88c4866e63b7d7905a0759284d7c640
-app/dashboard.html | 13481 bytes | sha256 6bb9ff23d0a675178a92a751784808c107fdcd64fe9f3c4913e846a70d0a0c00
-app/day.html | 25835 bytes | sha256 99708c116047732f99f6fc49fb35d80e51b496f1dc219a861af1d49a07a0536b
-app/doxi-record.html | 3313 bytes | sha256 591f5c2d17c96786251d59953c27ca98b01366a3b12f2b143c233417d17f88f9
-app/help.html | 5850 bytes | sha256 5ffe02af3f7dae9dbf27b52d668e8ddecaaeb98a69b195bdc7c2179673212495
-app/load_management.html | 13528 bytes | sha256 6461231fe8060a07248b26199a97814525d1315fed4283cb93d15f9d5c6894f9
-app/settings.html | 26158 bytes | sha256 0957798fa909e6a162b23f6c6657ba225a572f6c40f58aec8a7be3268eba8b17
-app/shift_board.html | 8880 bytes | sha256 4d6b637b9bd04ac4c23e3cfa969f75014a0ae0f8fbffad860bcf1cd6f0f4e055
-app/suppliers.html | 7346 bytes | sha256 5d57b333cd47809d27196f9f0eac86beaa5d833a797c96a5f82d59fb1b76f8a4
-diagnostics/ATTACHMENT_ANALYSIS_ACCEPTANCE_RU.md | 2015 bytes | sha256 ec85c2278a09445b5bb09f3e2706e5d77d017fd02dd16595d1f689b686fc8120
-diagnostics/sample_attachment_analysis.csv | 183 bytes | sha256 281676332f95cfa36edaf8e83bf3fcf9028afd3795b4a2e3a8e88491e559dfa9
-diagnostics/sample_attachment_analysis.xlsx | 5662 bytes | sha256 8f8be78f84d37861ea649326b643816ac7cce7d24aeec2a0eaaa85ae0a7aad75
-js/ai-ds.js | 41262 bytes | sha256 5aaa1c1f4a94fd0b2a26c03b08f52912b04d45c05e69d2309e7e9ab2c681d836
-supabase/functions/doxi-chat/index.ts | 186818 bytes | sha256 57cccb5aac7e4b3c90d8c284f9962749cd66f63abcc03b155eb112460f273e95
+Apply instructions:
+1. Extract this archive into the existing AksonDS-main project root.
+2. Preserve the folder structure; allow replacement of files with matching paths.
+3. Files marked NEW are added; MODIFIED files replace the existing versions.
+4. No files need to be deleted.
+
+Included files:
+NEW      README_PULS_DOCKSLOT_INTEGRATION_RU.md
+REPLACE  app/admin_calendar.html
+REPLACE  app/admin_day.html
+REPLACE  css/main.css
+REPLACE  js/admin_calendar.js
+REPLACE  js/admin_day.js
+REPLACE  js/calendar.js
+REPLACE  js/day.js
+NEW      supabase/config.toml
+NEW      supabase/functions/dockslot-puls-sync/index.ts
+NEW      supabase/functions/puls-dockslot/index.ts
+NEW      supabase/migrations/20261205_puls_dockslot_integration.sql
+NEW      supabase/migrations/20261206_puls_out_of_hours_visibility.sql

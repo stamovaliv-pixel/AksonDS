@@ -109,8 +109,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     settings.supply_types.forEach(st => supplyTypes[st.id] = st.name);
   }
   const orderTypes = { 'order': 'Заказ', 'upd': 'УПД', 'etrn': 'ЭТрН' };
-  const isReturnSupplyType = (value) => String(value || '').toLocaleLowerCase('ru-RU') === 'return'
-    || String(supplyTypes[value] || value || '').toLocaleLowerCase('ru-RU').includes('возврат');
+  const isReturnSupplyType = (value) => String(value || '') !== 'puls_return_be' && (String(value || '').toLocaleLowerCase('ru-RU') === 'return'
+    || String(supplyTypes[value] || value || '').toLocaleLowerCase('ru-RU').includes('возврат'));
   const requiresVzuComment = (selectedTypes, comment) => {
     if (!selectedTypes.some(isReturnSupplyType)) return true;
     if (window.DockSlotVzuDocuments?.hasVzuNumber(comment)) return true;
@@ -174,8 +174,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // УМНЫЙ ПОДБОР ИКОНОК ПО НАЗВАНИЮ
+  const isPulsReturnBooking = (booking) => {
+    const types = Array.isArray(booking?.supply_types) && booking.supply_types.length
+      ? booking.supply_types.map(String)
+      : [String(booking?.supply_type || '')];
+    return types.length === 1 && types[0] === 'puls_return_be';
+  };
+
   const getSupplyIcon = (id, name) => {
     const n = name.toLowerCase();
+    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
@@ -189,7 +197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const el = document.getElementById(containerId);
     if (!el || !settings.supply_types) return;
     el.replaceChildren();
-    settings.supply_types.forEach(st => {
+    settings.supply_types.filter(st => String(st.id) !== 'puls_return_be' && !st.integration_only).forEach(st => {
       const id = String(st.id ?? '');
       const name = String(st.name || 'Тип поставки');
       const label = document.createElement('label');
@@ -358,11 +366,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 2. ОТРИСОВКА СЕТКИ
   const startHour = settings.slot_start_hour ?? 9;
   const endHour = settings.slot_end_hour ?? 17;
+  const standardHours = Array.from({ length: Math.max(0, endHour - startHour + 1) }, (_, index) => startHour + index);
+  const extraPulsHours = [...new Set((bookings || [])
+    .filter(b => isPulsReturnBooking(b))
+    .map(b => Number(b.slot_hour))
+    .filter(hour => Number.isInteger(hour) && (hour < startHour || hour > endHour)))].sort((a, b) => a - b);
+  const visibleHours = [...new Set([...standardHours, ...extraPulsHours])].sort((a, b) => a - b);
 
-  for (let hour = startHour; hour <= endHour; hour++) {
-    const hourBookings = (bookings || []).filter(b => b.slot_hour === hour);
+  for (const hour of visibleHours) {
+    const isPulsExtraHour = hour < startHour || hour > endHour;
+    const hourBookings = (bookings || []).filter(b => Number(b.slot_hour) === hour && (!isPulsExtraHour || isPulsReturnBooking(b)));
     const block = document.createElement('div');
-    block.className = 'hour-block';
+    block.className = `hour-block${isPulsExtraHour ? ' puls-extra-hour-block' : ''}`;
     block.dataset.slotHour = String(hour);
     
     let reserveCards = [];
@@ -399,7 +414,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const dataStr = encodeURIComponent(JSON.stringify({
         id: b.id, profileId: b.profile_id, slotDate: b.slot_date, hour: b.slot_hour, doc: b.order_number,
-        sTypesRaw: b.supply_types || [b.supply_type], oTypeRaw: b.order_type,
+        sTypesRaw: b.supply_types?.length ? b.supply_types : [b.supply_type], oTypeRaw: b.order_type,
         fullCompany: `${compName} (ИНН: ${b.profiles?.inn || ''})`,
         is_tk: b.is_tk, comment: b.comment, registry_file_url: b.registry_file_url
       }));
@@ -416,21 +431,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>`;
     };
 
-    for(let i=0; i<limitMain; i++) {
-      if (mainCards[i]) cardsHtml += generateBookedCardHtml(mainCards[i], 'main-booked');
-      else cardsHtml += `<div class="slot-box main-empty sb-empty ${isViewer ? 'viewer-hide' : ''}" data-hour="${hour}"><div class="sb-empty-text">+ Осн. слот<br><span style="font-size:11px; font-weight:normal;">Свободно</span></div></div>`;
-    }
+    if (isPulsExtraHour) {
+      // Extra-hour rows are display-only and contain only PULSE return-from-BE records.
+      hourBookings.forEach(b => { cardsHtml += generateBookedCardHtml(b, 'main-booked puls-extra-booked'); });
+    } else {
+      for(let i=0; i<limitMain; i++) {
+        if (mainCards[i]) cardsHtml += generateBookedCardHtml(mainCards[i], 'main-booked');
+        else cardsHtml += `<div class="slot-box main-empty sb-empty ${isViewer ? 'viewer-hide' : ''}" data-hour="${hour}"><div class="sb-empty-text">+ Осн. слот<br><span style="font-size:11px; font-weight:normal;">Свободно</span></div></div>`;
+      }
 
-    for(let i=0; i<limitRes; i++) {
-      if (reserveCards[i]) cardsHtml += generateBookedCardHtml(reserveCards[i], 'res-booked');
-      else cardsHtml += `<div class="slot-box res-empty sb-empty ${isViewer ? 'viewer-hide' : ''}" data-hour="${hour}"><div class="sb-empty-text">+ Резерв<br><span style="font-size:11px; font-weight:normal;">Только ИМ</span></div></div>`;
+      for(let i=0; i<limitRes; i++) {
+        if (reserveCards[i]) cardsHtml += generateBookedCardHtml(reserveCards[i], 'res-booked');
+        else cardsHtml += `<div class="slot-box res-empty sb-empty ${isViewer ? 'viewer-hide' : ''}" data-hour="${hour}"><div class="sb-empty-text">+ Резерв<br><span style="font-size:11px; font-weight:normal;">Только ИМ</span></div></div>`;
+      }
     }
 
     const totalBookingsForHour = hourBookings.length;
     const hourCountBadge = totalBookingsForHour > 0
       ? `<span class="hour-count-badge" aria-label="Записей: ${totalBookingsForHour}" title="Записей: ${totalBookingsForHour}">${totalBookingsForHour > 99 ? '99+' : totalBookingsForHour}</span>`
       : '';
-    block.innerHTML = `<div class="hour-header"><span class="hour-period-label">${hour}:00 - ${hour+1}:00</span>${hourCountBadge}</div><div class="cards-grid">${cardsHtml}</div>`;
+    block.innerHTML = `<div class="hour-header"><span class="hour-period-label">${hour}:00 - ${hour+1}:00${isPulsExtraHour ? ' · возврат с БЕ' : ''}</span>${hourCountBadge}</div><div class="cards-grid">${cardsHtml}</div>`;
     window.dockslotLoadAdvisory?.applyHourCard(block, advisoryHoursByHour.get(Number(hour)), advisorySettings);
     container.appendChild(block);
   }
@@ -574,6 +594,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.target.value = previousValue;
       } else if (booking) {
         booking[fieldName] = valueToSave;
+        const { error: syncError } = await sb.functions.invoke('dockslot-puls-sync', {
+          body: { action: 'upsert', booking_id: id }
+        });
+        if (syncError) console.error('[PULSE sync] Не удалось передать изменение поля:', syncError.message);
       }
       // Снимаем временный цвет сохранения и применяем статус по фактическому значению.
       refreshFieldCompletionGlow(e.target);
@@ -647,6 +671,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         fileLink.style.display = 'none';
       }
 
+      const editSupplyGroup = document.getElementById('mSupplyTypesGroup');
+      if (data.sTypesRaw.includes('puls_return_be') && editSupplyGroup && !editSupplyGroup.querySelector('input[value="puls_return_be"]')) {
+        const integrationType = document.createElement('input');
+        integrationType.type = 'checkbox';
+        integrationType.value = 'puls_return_be';
+        integrationType.checked = true;
+        integrationType.hidden = true;
+        integrationType.dataset.integrationOnly = 'true';
+        editSupplyGroup.appendChild(integrationType);
+      }
       document.querySelectorAll('#mSupplyTypesGroup input').forEach(cb => {
         cb.checked = data.sTypesRaw.includes(cb.value);
       });
@@ -818,6 +852,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           btnSaveIcon.style.opacity = '1';
           btnSaveIcon.style.pointerEvents = 'auto';
         } else {
+          const { error: syncError } = await sb.functions.invoke('dockslot-puls-sync', {
+            body: { action: 'upsert', booking_id: document.getElementById('mId').value }
+          });
+          if (syncError) console.error('[PULSE sync] Не удалось передать изменения записи:', syncError.message);
           window.location.reload();
         }
       };
@@ -826,7 +864,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     if(btnDeleteIcon) {
       btnDeleteIcon.onclick = async () => {
         if (!confirm('Удалить запись? Данное действие нельзя отменить.')) return;
-        await sb.from('bookings').delete().eq('id', document.getElementById('mId').value);
+        const bookingId = document.getElementById('mId').value;
+        const { error: syncError } = await sb.functions.invoke('dockslot-puls-sync', {
+          body: { action: 'cancel', booking_id: bookingId }
+        });
+        if (syncError) {
+          alert('Не удалось синхронизировать удаление с ПУЛЬС: ' + syncError.message);
+          return;
+        }
+        await sb.from('bookings').delete().eq('id', bookingId);
         window.location.reload();
       };
     }

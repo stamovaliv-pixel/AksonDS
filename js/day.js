@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const typesContainer = document.getElementById('supplyTypesGroup');
   if (typesContainer && settings && settings.supply_types) {
     typesContainer.replaceChildren();
-    settings.supply_types.forEach(st => {
+    settings.supply_types.filter(st => String(st.id) !== 'puls_return_be' && !st.integration_only).forEach(st => {
       const label = document.createElement('label');
       label.style.cssText = 'display:flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap;';
       const checkbox = document.createElement('input');
@@ -493,6 +493,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const selectedTypes = Array.from(document.querySelectorAll('#supplyTypesGroup input:checked')).map(cb => cb.value);
+    // Keep the integration-only type intact when an operator edits a PULSE booking.
+    if (currentEditOriginalTypes.includes('puls_return_be') && !selectedTypes.includes('puls_return_be')) selectedTypes.push('puls_return_be');
     if (selectedTypes.length === 0) return alert('Выберите хотя бы один тип поставки');
 
     const isImOnly = selectedTypes.length === 1 && selectedTypes[0] === 'orders_im';
@@ -577,7 +579,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       btn.innerText = currentEditBookingId ? 'Сохранить изменения' : 'Подтвердить запись';
       btn.disabled = false;
     } else {
-      window.location.reload(); 
+      if (currentEditBookingId && currentEditOriginalTypes.includes('puls_return_be')) {
+        const { error: syncError } = await sb.functions.invoke('dockslot-puls-sync', {
+          body: { action: 'upsert', booking_id: currentEditBookingId }
+        });
+        if (syncError) console.error('[PULSE sync] Не удалось передать изменения в ПУЛЬС:', syncError.message);
+      }
+      window.location.reload();
     }
   });
 
@@ -628,6 +636,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     document.getElementById('deleteBookingBtn').onclick = async () => {
       if(confirm('Отменить запись?')) {
+        if ((Array.isArray(b.supply_types) ? b.supply_types : [b.supply_type]).map(String).includes('puls_return_be')) {
+          const { error: syncError } = await sb.functions.invoke('dockslot-puls-sync', {
+            body: { action: 'cancel', booking_id: b.id }
+          });
+          if (syncError) {
+            alert('Не удалось синхронизировать отмену с ПУЛЬС: ' + syncError.message);
+            return;
+          }
+        }
         await sb.from('bookings').delete().eq('id', b.id);
         window.location.reload();
       }
