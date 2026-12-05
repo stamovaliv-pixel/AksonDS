@@ -599,7 +599,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const supplyDict = {}; 
     if(settings.supply_types) settings.supply_types.forEach(st => supplyDict[st.id] = st.name);
     
-    const typesStr = b.supply_types?.length ? b.supply_types.map(t => `${getSupplyIcon(t, supplyDict[t]||t)} ${supplyDict[t] || t}`).join(', ') : `${getSupplyIcon(b.supply_type, supplyDict[b.supply_type]||b.supply_type)} ${supplyDict[b.supply_type] || b.supply_type}`;
+    const getSupplyTypeLabel = (value) => String(value) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyDict[value] || value);
+    const typesStr = b.supply_types?.length ? b.supply_types.map(t => `${getSupplyIcon(t, getSupplyTypeLabel(t))} ${getSupplyTypeLabel(t)}`).join(', ') : `${getSupplyIcon(b.supply_type, getSupplyTypeLabel(b.supply_type))} ${getSupplyTypeLabel(b.supply_type)}`;
     
     document.getElementById('modalDate').innerText = formatBusinessDate(selectedDate);
     document.getElementById('modalTime').innerText = `${hour}:00 - ${hour+1}:00`;

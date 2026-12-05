@@ -175,7 +175,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const n = String(name ?? '').toLowerCase();
 
     if (key === 'orders_im' || n.includes('им')) return '📦';
-    if (key === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
+    if (key === 'puls_return_be' || n.includes('возврат с бе')) return '♻️';
     if (key === 'return' || n.includes('возврат')) return '↩️';
     if (key === 'mix' || n.includes('микс')) return '🔀';
     if (n.includes('сток')) return '🏭';
@@ -224,7 +224,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     values.forEach((value, index) => {
-      const name = supplyTypes[value] || value;
+      const name = String(value) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyTypes[value] || value);
 
       if (index > 0) {
         container.appendChild(document.createTextNode('  '));
@@ -233,8 +233,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const icon = document.createElement('span');
       icon.className = 'supply-type-icon';
       icon.textContent = getSupplyIcon(value, name);
-      icon.title = `Тип поставки: ${name}`;
-      icon.setAttribute('aria-label', `Тип поставки: ${name}`);
+      icon.title = String(value) === 'puls_return_be' ? 'Возврат с БЕ' : `Тип поставки: ${name}`;
+      icon.setAttribute('aria-label', String(value) === 'puls_return_be' ? 'Возврат с БЕ' : `Тип поставки: ${name}`);
       icon.setAttribute('role', 'img');
 
       container.appendChild(icon);

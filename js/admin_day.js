@@ -183,7 +183,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const getSupplyIcon = (id, name) => {
     const n = name.toLowerCase();
-    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
+    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '♻️';
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
@@ -400,7 +400,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const generateBookedCardHtml = (b, cssClass) => {
       const typesArr = b.supply_types?.length ? b.supply_types : [b.supply_type];
       const iconsHtml = typesArr.map(t => {
-        const title = supplyTypes[t] || t;
+        const title = String(t) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyTypes[t] || t);
         const icon = getSupplyIcon(t, title);
         return `<span title="${escapeHtml(title)}">${icon}</span>`;
       }).join(' ');
@@ -450,7 +450,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hourCountBadge = totalBookingsForHour > 0
       ? `<span class="hour-count-badge" aria-label="Записей: ${totalBookingsForHour}" title="Записей: ${totalBookingsForHour}">${totalBookingsForHour > 99 ? '99+' : totalBookingsForHour}</span>`
       : '';
-    block.innerHTML = `<div class="hour-header"><span class="hour-period-label">${hour}:00 - ${hour+1}:00${isPulsExtraHour ? ' · возврат с БЕ' : ''}</span>${hourCountBadge}</div><div class="cards-grid">${cardsHtml}</div>`;
+    block.innerHTML = `<div class="hour-header"><span class="hour-period-label">${hour}:00 - ${hour+1}:00</span>${hourCountBadge}</div><div class="cards-grid">${cardsHtml}</div>`;
     window.dockslotLoadAdvisory?.applyHourCard(block, advisoryHoursByHour.get(Number(hour)), advisorySettings);
     container.appendChild(block);
   }

@@ -214,5 +214,4 @@ body {
 
 /* PULSE return-from-BE slots outside the standard DockSlot timetable. */
 .puls-extra-hour-block { border: 1px dashed rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .035); }
-.puls-extra-hour-block .hour-period-label::after { content: ' · вне стандартного графика'; color: #8b5cf6; font-size: 11px; font-weight: 600; }
 .puls-extra-booked { border-color: rgba(139, 92, 246, .45) !important; }

@@ -141,7 +141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const getSupplyIcon = (id, name) => {
     const n = (name || '').toLowerCase();
-    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
+    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '♻️';
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
@@ -576,8 +576,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       upcoming.forEach(b => {
         const typesArr = b.supply_types?.length ? b.supply_types : [b.supply_type];
         const iconsHtml = typesArr.map(t => {
-          const name = dict[t] || t;
-          return `<span title="${escapeHtml(name)}">${getSupplyIcon(t, name)}</span>`;
+          const name = String(t) === 'puls_return_be' ? 'Возврат с БЕ' : (dict[t] || t);
+          return `<span title="${escapeHtml(name)}" aria-label="${escapeHtml(name)}">${getSupplyIcon(t, name)}</span>`;
         }).join(' ');
 
         const item = document.createElement('div');
@@ -638,7 +638,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (editHour && !Array.from(editHour.options).some(option => Number(option.value) === Number(data.hour))) {
       const currentOption = document.createElement('option');
       currentOption.value = String(data.hour);
-      currentOption.textContent = `${String(data.hour).padStart(2, '0')}:00 - ${String(Number(data.hour) + 1).padStart(2, '0')}:00 (вне стандартного графика)`;
+      currentOption.textContent = `${String(data.hour).padStart(2, '0')}:00 - ${String(Number(data.hour) + 1).padStart(2, '0')}:00`;
       editHour.appendChild(currentOption);
     }
     if (editHour) editHour.value = String(data.hour);
