@@ -215,3 +215,21 @@ body {
 /* PULSE return-from-BE slots outside the standard DockSlot timetable. */
 .puls-extra-hour-block { border: 1px dashed rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .035); }
 .puls-extra-booked { border-color: rgba(139, 92, 246, .45) !important; }
+
+/* Lightweight outline pictogram for PULSE return-from-BE bookings. */
+.puls-return-be-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: #64748b;
+  opacity: .9;
+  vertical-align: -3px;
+  pointer-events: none;
+}
+.supply-type-icon .puls-return-be-icon {
+  width: 17px;
+  height: 17px;
+  flex-basis: 17px;
+  vertical-align: middle;
+}

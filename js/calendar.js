@@ -170,12 +170,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     'etrn': 'ЭТрН'
   };
 
+  const PULS_RETURN_BE_ICON = `<svg class="puls-return-be-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1 4.8a7.3 7.3 0 0 1 9.1 1.1l1.3 1.7"/><path d="m18.1 3.8.5 3.9-3.9-.5"/><path d="M19.1 11.6a7.3 7.3 0 0 1-4.6 7.2l-2 .7"/><path d="m15.3 21-3.1-2.5 3.6-1.6"/><path d="M8.8 19.4a7.3 7.3 0 0 1-4.4-7.3l.4-2.1"/><path d="m2.8 12.8 2-3.4 2.1 3.4"/></svg>`;
+
   const getSupplyIcon = (id, name) => {
     const key = String(id ?? '').toLowerCase();
     const n = String(name ?? '').toLowerCase();
 
     if (key === 'orders_im' || n.includes('им')) return '📦';
-    if (key === 'puls_return_be' || n.includes('возврат с бе')) return '♻️';
+    if (key === 'puls_return_be' || n.includes('возврат с бе')) return PULS_RETURN_BE_ICON;
     if (key === 'return' || n.includes('возврат')) return '↩️';
     if (key === 'mix' || n.includes('микс')) return '🔀';
     if (n.includes('сток')) return '🏭';
@@ -232,7 +234,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const icon = document.createElement('span');
       icon.className = 'supply-type-icon';
-      icon.textContent = getSupplyIcon(value, name);
+      icon.innerHTML = getSupplyIcon(value, name);
       icon.title = String(value) === 'puls_return_be' ? 'Возврат с БЕ' : `Тип поставки: ${name}`;
       icon.setAttribute('aria-label', String(value) === 'puls_return_be' ? 'Возврат с БЕ' : `Тип поставки: ${name}`);
       icon.setAttribute('role', 'img');

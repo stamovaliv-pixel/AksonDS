@@ -139,9 +139,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     return types.length === 1 && types[0] === 'puls_return_be';
   };
 
+  const PULS_RETURN_BE_ICON = `<svg class="puls-return-be-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1 4.8a7.3 7.3 0 0 1 9.1 1.1l1.3 1.7"/><path d="m18.1 3.8.5 3.9-3.9-.5"/><path d="M19.1 11.6a7.3 7.3 0 0 1-4.6 7.2l-2 .7"/><path d="m15.3 21-3.1-2.5 3.6-1.6"/><path d="M8.8 19.4a7.3 7.3 0 0 1-4.4-7.3l.4-2.1"/><path d="m2.8 12.8 2-3.4 2.1 3.4"/></svg>`;
+
   const getSupplyIcon = (id, name) => {
     const n = (name || '').toLowerCase();
-    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '♻️';
+    if (id === 'puls_return_be' || n.includes('возврат с бе')) return PULS_RETURN_BE_ICON;
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
