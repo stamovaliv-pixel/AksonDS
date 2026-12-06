@@ -151,8 +151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return '🏷️'; 
   };
 
-  const threeplSvgMarkup = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg>`;
-  const threeplMarkup = `<span class="supply-3pl-mark" aria-label="3PL"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg><strong>3PL</strong></span>`;
+  const threeplMarkup = `<span class="supply-3pl-mark" aria-label="3PL">3PL</span>`;
 
   const filterSupplyType = document.getElementById('filterSupplyType');
   if (filterSupplyType && settings.supply_types) {
@@ -184,8 +183,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const mark = document.createElement('span');
         mark.className = 'supply-3pl-mark';
         mark.setAttribute('aria-label', '3PL');
-        mark.innerHTML = threeplSvgMarkup;
-        label.append(checkbox, mark, document.createTextNode(` ${String(st.name || '3PL')}`));
+        mark.textContent = '3PL';
+        label.append(checkbox, mark);
       } else {
         label.append(checkbox, document.createTextNode(` ${getSupplyIcon(checkbox.value, String(st.name || ''))} ${String(st.name || '')}`));
       }

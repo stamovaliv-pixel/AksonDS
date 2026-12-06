@@ -218,39 +218,27 @@ body {
 .puls-extra-booked { border-color: rgba(139, 92, 246, .45) !important; }
 
 
-/* DockSlot 3PL supply type: compact fuchsia outline mark, consistent with the system icon weight. */
+/* DockSlot 3PL supply type: typographic fuchsia wordmark, no pictogram. */
 .supply-3pl-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   min-height: 18px;
   box-sizing: border-box;
-  padding: 1px 5px 1px 3px;
-  border: 1px solid rgba(217, 70, 239, .30);
-  border-radius: 5px;
-  background: rgba(217, 70, 239, .075);
-  color: #c026d3;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #d946ef;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .15px;
+  line-height: 1;
   vertical-align: middle;
   white-space: nowrap;
-  line-height: 1;
 }
-.supply-3pl-mark svg {
-  display: block;
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.supply-3pl-mark strong {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: -.3px;
-  line-height: 1;
-}
+.supply-type-token .supply-3pl-mark { font-size: 10px; }
+.checkbox-label .supply-3pl-mark { font-size: 16px; }
 .supply-type-token { display: inline-flex; align-items: center; vertical-align: middle; }
 
 .supply-3pl-help {

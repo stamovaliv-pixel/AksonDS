@@ -185,7 +185,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     return '🏷️';
   };
 
-  const threepl_svg = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg>`;
 
   const getBookingSupplyValues = (booking) => {
     let values = Array.isArray(booking.supply_types)
@@ -240,7 +239,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       icon.setAttribute('role', 'img');
       if (String(value).toLowerCase() === '3pl') {
         icon.className = 'supply-3pl-mark';
-        icon.innerHTML = `${threepl_svg}<strong>3PL</strong>`;
+        icon.textContent = '3PL';
       } else {
         icon.textContent = getSupplyIcon(value, name);
       }

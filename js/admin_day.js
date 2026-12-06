@@ -174,8 +174,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // УМНЫЙ ПОДБОР ИКОНОК ПО НАЗВАНИЮ
-  const threepl_svg = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg>`;
-  const threepl_markup = `<span class="supply-3pl-mark" aria-label="3PL"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg><strong>3PL</strong></span>`;
+  const threepl_markup = `<span class="supply-3pl-mark" aria-label="3PL">3PL</span>`;
   const isPulsReturnBooking = (booking) => {
     const types = Array.isArray(booking?.supply_types) && booking.supply_types.length
       ? booking.supply_types.map(String)
@@ -223,7 +222,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (id.toLowerCase() === '3pl') {
         icon.className = 'supply-3pl-mark';
         icon.setAttribute('aria-label', '3PL');
-        icon.innerHTML = `${threepl_svg}<strong>3PL</strong>`;
+        icon.textContent = '3PL';
       } else {
         icon.className = 'supply-type-icon';
         icon.setAttribute('aria-hidden', 'true');
