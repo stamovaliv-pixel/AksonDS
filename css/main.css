@@ -214,30 +214,57 @@ body {
 
 /* PULSE return-from-BE slots outside the standard DockSlot timetable. */
 .puls-extra-hour-block { border: 1px dashed rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .035); }
+.puls-extra-hour-block .hour-period-label::after { content: ' · вне стандартного графика'; color: #8b5cf6; font-size: 11px; font-weight: 600; }
 .puls-extra-booked { border-color: rgba(139, 92, 246, .45) !important; }
 
-/* PULSE return-from-BE cards use a dedicated violet top stripe. */
-.slot-box.puls-return-be-booked { border-top-color: #8b5cf6 !important; }
 
-/* Lightweight colored outline pictogram for PULSE return-from-BE bookings. */
-.puls-return-be-icon {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  flex: 0 0 16px;
-  color: #8b72c7;
-  opacity: .92;
-  vertical-align: -3px;
-  pointer-events: none;
-}
-.supply-type-icon .puls-return-be-icon {
-  width: 17px;
-  height: 17px;
-  flex-basis: 17px;
+/* DockSlot 3PL supply type: compact fuchsia outline mark, consistent with the system icon weight. */
+.supply-3pl-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 18px;
+  box-sizing: border-box;
+  padding: 1px 5px 1px 3px;
+  border: 1px solid rgba(217, 70, 239, .30);
+  border-radius: 5px;
+  background: rgba(217, 70, 239, .075);
+  color: #c026d3;
   vertical-align: middle;
+  white-space: nowrap;
+  line-height: 1;
 }
+.supply-3pl-mark svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.supply-3pl-mark strong {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -.3px;
+  line-height: 1;
+}
+.supply-type-token { display: inline-flex; align-items: center; vertical-align: middle; }
 
-/* Slightly brighter accent in the card, while keeping the pictogram visually light. */
-.slot-box.puls-return-be-booked .puls-return-be-icon {
-  color: #8b5cf6;
+.supply-3pl-help {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid rgba(217, 70, 239, .30);
+  border-radius: 9px;
+  background: rgba(217, 70, 239, .075);
+  color: #c026d3;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: -.3px;
 }

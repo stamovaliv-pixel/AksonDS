@@ -170,14 +170,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     'etrn': 'ЭТрН'
   };
 
-  const PULS_RETURN_BE_ICON = `<svg class="puls-return-be-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1 4.8a7.3 7.3 0 0 1 9.1 1.1l1.3 1.7"/><path d="m18.1 3.8.5 3.9-3.9-.5"/><path d="M19.1 11.6a7.3 7.3 0 0 1-4.6 7.2l-2 .7"/><path d="m15.3 21-3.1-2.5 3.6-1.6"/><path d="M8.8 19.4a7.3 7.3 0 0 1-4.4-7.3l.4-2.1"/><path d="m2.8 12.8 2-3.4 2.1 3.4"/></svg>`;
-
   const getSupplyIcon = (id, name) => {
     const key = String(id ?? '').toLowerCase();
     const n = String(name ?? '').toLowerCase();
 
+    if (key === '3pl' || n === '3pl') return '3PL';
     if (key === 'orders_im' || n.includes('им')) return '📦';
-    if (key === 'puls_return_be' || n.includes('возврат с бе')) return PULS_RETURN_BE_ICON;
+    if (key === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
     if (key === 'return' || n.includes('возврат')) return '↩️';
     if (key === 'mix' || n.includes('микс')) return '🔀';
     if (n.includes('сток')) return '🏭';
@@ -185,6 +184,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     return '🏷️';
   };
+
+  const threepl_svg = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg>`;
 
   const getBookingSupplyValues = (booking) => {
     let values = Array.isArray(booking.supply_types)
@@ -226,7 +227,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     values.forEach((value, index) => {
-      const name = String(value) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyTypes[value] || value);
+      const name = supplyTypes[value] || value;
 
       if (index > 0) {
         container.appendChild(document.createTextNode('  '));
@@ -234,10 +235,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const icon = document.createElement('span');
       icon.className = 'supply-type-icon';
-      icon.innerHTML = getSupplyIcon(value, name);
-      icon.title = String(value) === 'puls_return_be' ? 'Возврат с БЕ' : `Тип поставки: ${name}`;
-      icon.setAttribute('aria-label', String(value) === 'puls_return_be' ? 'Возврат с БЕ' : `Тип поставки: ${name}`);
+      icon.title = `Тип поставки: ${name}`;
+      icon.setAttribute('aria-label', `Тип поставки: ${name}`);
       icon.setAttribute('role', 'img');
+      if (String(value).toLowerCase() === '3pl') {
+        icon.className = 'supply-3pl-mark';
+        icon.innerHTML = `${threepl_svg}<strong>3PL</strong>`;
+      } else {
+        icon.textContent = getSupplyIcon(value, name);
+      }
 
       container.appendChild(icon);
     });
@@ -354,7 +360,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // ИСПРАВЛЕНИЕ:
     // Дневная вместимость учитывает основные и резервные места.
     // Основные места доступны всем типам поставок.
-    // Резервные места остаются доступны только для «Заказы ИМ».
+    // Резервные места доступны только для одиночных типов «Заказ ИМ» и «3PL».
     const reserveSlotsPerHour = Number(
       settings.reserve_slots_per_hour ?? 0
     );

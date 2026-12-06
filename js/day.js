@@ -137,7 +137,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const getSupplyIcon = (id, name) => {
-    const n = name.toLowerCase();
+    const n = String(name || '').toLowerCase();
+    if (String(id || '').toLowerCase() === '3pl' || n === '3pl') return '3PL';
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
@@ -145,6 +146,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (n.includes('кросс')) return '🚚';
     return '🏷️'; 
   };
+
+  const threeplSvgMarkup = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg>`;
 
   const typesContainer = document.getElementById('supplyTypesGroup');
   if (typesContainer && settings && settings.supply_types) {
@@ -156,7 +159,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       checkbox.type = 'checkbox';
       checkbox.value = String(st.id ?? '');
       checkbox.style.cssText = 'width:16px; height:16px; cursor:pointer;';
-      label.append(checkbox, document.createTextNode(` ${getSupplyIcon(checkbox.value, String(st.name || ''))} ${String(st.name || '')}`));
+      if (String(st.id || '').toLowerCase() === '3pl') {
+        const mark = document.createElement('span');
+        mark.className = 'supply-3pl-mark';
+        mark.setAttribute('aria-label', '3PL');
+        mark.innerHTML = threeplSvgMarkup;
+        label.append(checkbox, mark, document.createTextNode(` ${String(st.name || '3PL')}`));
+      } else {
+        label.append(checkbox, document.createTextNode(` ${getSupplyIcon(checkbox.value, String(st.name || ''))} ${String(st.name || '')}`));
+      }
       typesContainer.appendChild(label);
     });
   }
@@ -497,10 +508,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (currentEditOriginalTypes.includes('puls_return_be') && !selectedTypes.includes('puls_return_be')) selectedTypes.push('puls_return_be');
     if (selectedTypes.length === 0) return alert('Выберите хотя бы один тип поставки');
 
-    const isImOnly = selectedTypes.length === 1 && selectedTypes[0] === 'orders_im';
+    const isReserveOnly = selectedTypes.length === 1 && ['orders_im', '3pl'].includes(selectedTypes[0]);
     
-    if (!currentEditBookingId && !isImOnly && currentMainLeft <= 0) {
-      return alert('В этом слоте закончились основные места. Запись доступна только для типа "Заказы ИМ".');
+    if (!currentEditBookingId && !isReserveOnly && currentMainLeft <= 0) {
+      return alert('В этом слоте закончились основные места. Запись доступна для типов «Заказ ИМ» и «3PL».');
     }
 
     // Поставщик может создать запись на завтра с типом «Возврат» или добавить
@@ -599,8 +610,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const supplyDict = {}; 
     if(settings.supply_types) settings.supply_types.forEach(st => supplyDict[st.id] = st.name);
     
-    const getSupplyTypeLabel = (value) => String(value) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyDict[value] || value);
-    const typesStr = b.supply_types?.length ? b.supply_types.map(t => `${getSupplyIcon(t, getSupplyTypeLabel(t))} ${getSupplyTypeLabel(t)}`).join(', ') : `${getSupplyIcon(b.supply_type, getSupplyTypeLabel(b.supply_type))} ${getSupplyTypeLabel(b.supply_type)}`;
+    const formatSupplyType = (t) => String(t).toLowerCase() === '3pl'
+      ? '3PL'
+      : `${getSupplyIcon(t, supplyDict[t] || t)} ${supplyDict[t] || t}`.trim();
+    const typesStr = b.supply_types?.length ? b.supply_types.map(formatSupplyType).join(', ') : formatSupplyType(b.supply_type);
     
     document.getElementById('modalDate').innerText = formatBusinessDate(selectedDate);
     document.getElementById('modalTime').innerText = `${hour}:00 - ${hour+1}:00`;

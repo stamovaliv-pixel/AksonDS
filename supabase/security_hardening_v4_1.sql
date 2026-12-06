@@ -570,9 +570,9 @@ begin
 
   v_types := to_jsonb(new) -> 'supply_types';
   if jsonb_typeof(v_types) = 'array' and jsonb_array_length(v_types) > 0 then
-    v_is_im_only := jsonb_array_length(v_types) = 1 and (v_types ->> 0) = 'orders_im';
+    v_is_im_only := jsonb_array_length(v_types) = 1 and (v_types ->> 0) in ('orders_im', '3pl');
   else
-    v_is_im_only := coalesce(new.supply_type, '') = 'orders_im';
+    v_is_im_only := coalesce(new.supply_type::text, '') in ('orders_im', '3pl');
     v_types := jsonb_build_array(coalesce(new.supply_type, ''));
   end if;
   if jsonb_typeof(v_types) <> 'array' or jsonb_array_length(v_types) = 0
@@ -621,19 +621,19 @@ begin
       when jsonb_typeof(to_jsonb(b) -> 'supply_types') = 'array' then
         case when jsonb_array_length(to_jsonb(b) -> 'supply_types') > 0
           then jsonb_array_length(to_jsonb(b) -> 'supply_types') = 1
-            and (to_jsonb(b) -> 'supply_types' ->> 0) = 'orders_im'
-          else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+            and (to_jsonb(b) -> 'supply_types' ->> 0) in ('orders_im', '3pl')
+          else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
         end
-      else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+      else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
     end),
     count(*) filter (where not (case
       when jsonb_typeof(to_jsonb(b) -> 'supply_types') = 'array' then
         case when jsonb_array_length(to_jsonb(b) -> 'supply_types') > 0
           then jsonb_array_length(to_jsonb(b) -> 'supply_types') = 1
-            and (to_jsonb(b) -> 'supply_types' ->> 0) = 'orders_im'
-          else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+            and (to_jsonb(b) -> 'supply_types' ->> 0) in ('orders_im', '3pl')
+          else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
         end
-      else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+      else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
     end))
   into v_im_count, v_regular_count
   from public.bookings b
@@ -701,7 +701,7 @@ before insert or update on public.bookings
 for each row execute function public.validate_booking_server_side();
 
 -- The old trigger hard-coded a maximum of five total bookings. That conflicts with
--- the application's separate main-slot and reserved-IM-slot capacities. The new
+-- the application's separate main-slot and reserved-slot capacities for Заказ ИМ and 3PL. The new
 -- validator above applies the configured limits under an advisory transaction lock.
 drop trigger if exists trg_check_slot_capacity on public.bookings;
 
@@ -774,19 +774,19 @@ begin
         when jsonb_typeof(to_jsonb(b) -> 'supply_types') = 'array' then
           case when jsonb_array_length(to_jsonb(b) -> 'supply_types') > 0
             then jsonb_array_length(to_jsonb(b) -> 'supply_types') = 1
-              and (to_jsonb(b) -> 'supply_types' ->> 0) = 'orders_im'
-            else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+              and (to_jsonb(b) -> 'supply_types' ->> 0) in ('orders_im', '3pl')
+            else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
           end
-        else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+        else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
       end) as im_count,
       count(*) filter (where not (case
         when jsonb_typeof(to_jsonb(b) -> 'supply_types') = 'array' then
           case when jsonb_array_length(to_jsonb(b) -> 'supply_types') > 0
             then jsonb_array_length(to_jsonb(b) -> 'supply_types') = 1
-              and (to_jsonb(b) -> 'supply_types' ->> 0) = 'orders_im'
-            else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+              and (to_jsonb(b) -> 'supply_types' ->> 0) in ('orders_im', '3pl')
+            else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
           end
-        else coalesce(to_jsonb(b) ->> 'supply_type', '') = 'orders_im'
+        else coalesce(to_jsonb(b) ->> 'supply_type', '') in ('orders_im', '3pl')
       end)) as regular_count
     from public.bookings b
     where b.slot_date = p_slot_date and b.status = 'active'

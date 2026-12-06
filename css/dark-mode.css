@@ -264,3 +264,12 @@ html[data-theme="dark"] .supplier-calendar-page .day-cell.booked::before { backg
 html[data-theme="dark"] .supplier-calendar-page .booking-item { border-left-color: #ef4444 !important; }
 html[data-theme="dark"] .supplier-calendar-page .supplier-booking-row { border-color: #9f5961 !important; }
 html[data-theme="dark"] .supplier-calendar-page .supply-type-icon { background: #202b37 !important; border-color: #465466 !important; }
+
+
+/* Keep the dedicated 3PL card accent and its light fuchsia mark in dark mode. */
+html[data-theme="dark"] .slot-box.supply-3pl-booked { border-top-color: #e879f9 !important; }
+html[data-theme="dark"] .supply-3pl-mark {
+  color: #e879f9;
+  border-color: rgba(232, 121, 249, .38);
+  background: rgba(217, 70, 239, .12);
+}

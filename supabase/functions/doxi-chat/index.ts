@@ -847,7 +847,7 @@ function classifySupply(row: Record<string, unknown>): string {
   const values = Array.isArray(row.supply_types) ? row.supply_types.filter((x) => typeof x === "string") as string[] : [];
   const fallback = typeof row.supply_type === "string" ? row.supply_type : "";
   const names: Record<string, string> = {
-    stock: "Сток", crossdock: "Кроссдок", orders_im: "Заказ ИМ", return: "Возврат",
+    stock: "Сток", crossdock: "Кроссдок", orders_im: "Заказ ИМ", "3pl": "3PL", return: "Возврат",
     store: "Магазин", warehouse: "Склад",
   };
   const raw = values.length ? values : (fallback ? [fallback] : []);
@@ -992,7 +992,7 @@ async function getSupplierSupplyTypeAnalyticsContext(
   if (total > maxRows || rows.length !== total) return `ПОЛУЧЕНИЕ ИСТОРИЧЕСКИХ ДАННЫХ: найдено ${total} активных записей за ${period.dateFrom} — ${period.dateTo}, но лимит bookings равен ${maxRows}. Полная группировка не сформирована; увеличьте max_rows и повторите запрос.`;
 
   const supplyNames = new Map<string, string>([
-    ["stock", "Сток"], ["crossdock", "Кроссдок"], ["orders_im", "Заказ ИМ"], ["return", "Возврат"],
+    ["stock", "Сток"], ["crossdock", "Кроссдок"], ["orders_im", "Заказ ИМ"], ["3pl", "3PL"], ["return", "Возврат"],
     ["store", "Магазин"], ["warehouse", "Склад"],
   ]);
   if (hasUserTablePrivilege(tablePermissions, "app_settings", "select")) {
@@ -1301,7 +1301,7 @@ async function getSupplierPreferenceAnalyticsContext(
 
   const dayNames = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
   const supplyLabels: Record<string, string> = {
-    stock: "Сток", crossdock: "Кроссдок", orders_im: "Заказ ИМ", return: "Возврат",
+    stock: "Сток", crossdock: "Кроссдок", orders_im: "Заказ ИМ", "3pl": "3PL", return: "Возврат",
     store: "Магазин", warehouse: "Склад",
   };
   const suppliers = new Map<string, SupplierAnalyticsStats>();
@@ -1993,10 +1993,10 @@ async function getLiveDataContext(userDataClient: any, userText: string, enabled
   }
 
   const byDate = new Map<string, { count: number; hours: Map<number, { total: number; main: number; reserve: number }> }>();
-  const imOnly = (row: Record<string, unknown>) => {
+  const reserveEligibleOnly = (row: Record<string, unknown>) => {
     const values = Array.isArray(row.supply_types) ? row.supply_types.filter((x) => typeof x === "string") as string[] : [];
-    if (values.length) return values.length === 1 && values[0] === "orders_im";
-    return String(row.supply_type || "") === "orders_im";
+    if (values.length) return values.length === 1 && ["orders_im", "3pl"].includes(values[0]);
+    return ["orders_im", "3pl"].includes(String(row.supply_type || ""));
   };
   for (const row of (summaryRows || []) as Array<Record<string, unknown>>) {
     const date = String(row.slot_date || "");
@@ -2009,7 +2009,7 @@ async function getLiveDataContext(userDataClient: any, userText: string, enabled
       if (!item.hours.has(hour)) item.hours.set(hour, { total: 0, main: 0, reserve: 0 });
       const slot = item.hours.get(hour)!;
       slot.total += 1;
-      if (imOnly(row)) slot.reserve += 1;
+      if (reserveEligibleOnly(row)) slot.reserve += 1;
       else slot.main += 1;
     }
   }
@@ -3128,6 +3128,7 @@ async function prepareBookingUpdate(adminClient: any, userDataClient: any, userI
     const typeMap: Array<[RegExp, string]> = [
       [/сток/u, "stock"],
       [/кросс\s*док/u, "crossdock"],
+      [/\b3\s*pl\b|\b3pl\b/u, "3pl"],
       [/заказ\s*им|интернет\s*магаз/u, "orders_im"],
       [/возврат/u, "return"],
     ];

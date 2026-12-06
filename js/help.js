@@ -23,6 +23,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="help-supply-item"><span class="help-supply-emoji" aria-hidden="true">🚚</span><div><strong>Кроссдок</strong><p>Поставка в БЕ транзитом через РЦ.</p></div></div>
         <div class="help-supply-item"><span class="help-supply-emoji" aria-hidden="true">📦</span><div><strong>Заказ ИМ</strong><p>Поставка заказов интернет-магазина.</p></div></div>
         <div class="help-supply-item"><span class="help-supply-emoji" aria-hidden="true">↩️</span><div><strong>Возврат</strong><p>Вывоз возвращаемого товара.</p></div></div>
+        <div class="help-supply-item"><span class="help-supply-emoji supply-3pl-help" aria-hidden="true">3PL</span><div><strong>3PL</strong><p>Поставка в рамках услуг стороннего складского оператора.</p></div></div>
       </div>`;
 
     const baseCards = (isOperator = false) => [
@@ -37,7 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         title: 'Какие бывают слоты',
         body: `<ul>
           <li><strong>Основные</strong> — для Стока, Кроссдока, Возврата и смешанных поставок.</li>
-          <li><strong>Резервные</strong> — отдельные места, предназначенные для типа «Заказ ИМ»; в интерфейсе они помечены «Только ИМ».</li>
+          <li><strong>Резервные</strong> — отдельные места для одиночных типов «Заказ ИМ» и «3PL»; в интерфейсе они помечены «ИМ и 3PL».</li>
         </ul>`
       },
       {

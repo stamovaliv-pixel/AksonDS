@@ -53,13 +53,13 @@ Deno.serve(async (req) => {
       .select("slot_hour,supply_type,supply_types")
       .eq("slot_date", arrivalDate).eq("status", "active");
     if (error) return json({ error: "Не удалось проверить занятость DockSlot" }, 503);
-    const byHour = new Map<number, { regular: number; im: number }>();
+    const byHour = new Map<number, { regular: number; reserveEligible: number }>();
     for (const b of bookings || []) {
       const h = Number(b.slot_hour);
-      const entry = byHour.get(h) || { regular: 0, im: 0 };
+      const entry = byHour.get(h) || { regular: 0, reserveEligible: 0 };
       const types = Array.isArray(b.supply_types) && b.supply_types.length ? b.supply_types : [b.supply_type];
-      const imOnly = types.length === 1 && types[0] === "orders_im";
-      if (imOnly) entry.im++; else entry.regular++;
+      const reserveEligibleOnly = types.length === 1 && ["orders_im", "3pl"].includes(String(types[0] || ""));
+      if (reserveEligibleOnly) entry.reserveEligible++; else entry.regular++;
       byHour.set(h, entry);
     }
     const start = Number(settings.slot_start_hour ?? 9);
@@ -68,9 +68,9 @@ Deno.serve(async (req) => {
     const reserveCap = Number(settings.reserve_slots_per_hour ?? 3);
     const slots = [];
     for (let h = start; h <= end; h++) {
-      const used = byHour.get(h) || { regular: 0, im: 0 };
-      const mainUsed = used.regular + Math.max(used.im - reserveCap, 0);
-      const reserveUsed = Math.min(used.im, reserveCap);
+      const used = byHour.get(h) || { regular: 0, reserveEligible: 0 };
+      const mainUsed = used.regular + Math.max(used.reserveEligible - reserveCap, 0);
+      const reserveUsed = Math.min(used.reserveEligible, reserveCap);
       const free = Math.max(0, mainCap - mainUsed) + Math.max(0, reserveCap - reserveUsed);
       if (free > 0) slots.push({ slot_hour: h, time: `${String(h).padStart(2,"0")}:00–${String(h+1).padStart(2,"0")}:00`, remaining: free });
     }

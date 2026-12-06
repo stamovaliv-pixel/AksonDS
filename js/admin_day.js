@@ -174,6 +174,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // УМНЫЙ ПОДБОР ИКОНОК ПО НАЗВАНИЮ
+  const threepl_svg = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg>`;
+  const threepl_markup = `<span class="supply-3pl-mark" aria-label="3PL"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.7 13.4 4.8v6.3L8 14.2l-5.4-3.1V4.8L8 1.7Z"/><path d="m2.8 4.9 5.2 3 5.2-3M8 7.9v5.9"/></svg><strong>3PL</strong></span>`;
   const isPulsReturnBooking = (booking) => {
     const types = Array.isArray(booking?.supply_types) && booking.supply_types.length
       ? booking.supply_types.map(String)
@@ -181,11 +183,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     return types.length === 1 && types[0] === 'puls_return_be';
   };
 
-  const PULS_RETURN_BE_ICON = `<svg class="puls-return-be-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.1 4.8a7.3 7.3 0 0 1 9.1 1.1l1.3 1.7"/><path d="m18.1 3.8.5 3.9-3.9-.5"/><path d="M19.1 11.6a7.3 7.3 0 0 1-4.6 7.2l-2 .7"/><path d="m15.3 21-3.1-2.5 3.6-1.6"/><path d="M8.8 19.4a7.3 7.3 0 0 1-4.4-7.3l.4-2.1"/><path d="m2.8 12.8 2-3.4 2.1 3.4"/></svg>`;
-
   const getSupplyIcon = (id, name) => {
-    const n = name.toLowerCase();
-    if (id === 'puls_return_be' || n.includes('возврат с бе')) return PULS_RETURN_BE_ICON;
+    const n = String(name || '').toLowerCase();
+    if (String(id || '').toLowerCase() === '3pl' || n === '3pl') return '3PL';
+    if (id === 'puls_return_be' || n.includes('возврат с бе')) return '🏢';
     if (id === 'orders_im' || n.includes('им')) return '📦';
     if (id === 'return' || n.includes('возврат')) return '↩️';
     if (id === 'mix' || n.includes('микс')) return '🔀';
@@ -193,6 +194,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (n.includes('кросс')) return '🚚';
     return '🏷️';
   };
+  const isReserveEligibleTypes = (types) =>
+    Array.isArray(types) && types.length === 1 && ['orders_im', '3pl'].includes(String(types[0]));
 
   // Отрисовка только пиктограмм типов поставки. Название показывается во всплывающей подсказке.
   const fillCheckboxes = (containerId) => {
@@ -217,9 +220,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       checkbox.addEventListener('change', () => label.classList.toggle('is-selected', checkbox.checked));
 
       const icon = document.createElement('span');
-      icon.className = 'supply-type-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.innerHTML = getSupplyIcon(id, name);
+      if (id.toLowerCase() === '3pl') {
+        icon.className = 'supply-3pl-mark';
+        icon.setAttribute('aria-label', '3PL');
+        icon.innerHTML = `${threepl_svg}<strong>3PL</strong>`;
+      } else {
+        icon.className = 'supply-type-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.textContent = getSupplyIcon(id, name);
+      }
 
       label.append(checkbox, icon);
       el.appendChild(label);
@@ -387,8 +396,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     hourBookings.forEach(b => {
       const types = b.supply_types?.length ? b.supply_types : [b.supply_type];
-      const isImOnly = types.length === 1 && types[0] === 'orders_im';
-      if (isImOnly && reserveCards.length < (settings.reserve_slots_per_hour || 3)) {
+      const isReserveOnly = isReserveEligibleTypes(types);
+      if (isReserveOnly && reserveCards.length < (settings.reserve_slots_per_hour || 3)) {
         reserveCards.push(b);
       } else {
         mainCards.push(b);
@@ -401,13 +410,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const generateBookedCardHtml = (b, cssClass) => {
       const typesArr = b.supply_types?.length ? b.supply_types : [b.supply_type];
-      const isPulsReturnBe = isPulsReturnBooking(b);
-      const cardClasses = `slot-box ${cssClass}${isPulsReturnBe ? ' puls-return-be-booked' : ''}`;
       const iconsHtml = typesArr.map(t => {
-        const title = String(t) === 'puls_return_be' ? 'Возврат с БЕ' : (supplyTypes[t] || t);
-        const icon = getSupplyIcon(t, title);
-        return `<span title="${escapeHtml(title)}">${icon}</span>`;
+        const title = supplyTypes[t] || t;
+        const icon = String(t).toLowerCase() === '3pl'
+          ? threepl_markup
+          : escapeHtml(getSupplyIcon(t, title));
+        return `<span class="supply-type-token${String(t).toLowerCase() === '3pl' ? ' supply-type-token--3pl' : ''}" title="${escapeHtml(title)}">${icon}</span>`;
       }).join(' ');
+      const threeplCardClass = typesArr.some(t => String(t).toLowerCase() === '3pl') ? ' supply-3pl-booked' : '';
 
       const compName = b.profiles?.company_name || 'Неизвестно';
       const tkHtml = b.is_tk ? `<div class="tk-dot" title="Транспортная компания (ТК)"></div>` : `<div style="width:10px;"></div>`;
@@ -424,7 +434,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       }));
 
       return `
-        <div class="${cardClasses}" data-info="${dataStr}" data-chat-booking-id="${escapeHtml(b.id)}">
+        <div class="slot-box ${cssClass}${threeplCardClass}" data-info="${dataStr}" data-chat-booking-id="${escapeHtml(b.id)}">
           <div class="sb-header"><div class="sb-title" title="${escapeHtml(compName)}">${escapeHtml(compName)}</div><button class="btn-dots" type="button" aria-label="Детали записи">⋮</button></div>
           <div class="sb-icons"><div style="display:flex; gap:4px; font-size:16px;">${iconsHtml}</div><div class="sb-status-icons"><span class="sb-booking-actions">${verifyHtml}${chatLinkHtml}</span>${tkHtml}</div></div>
           <div class="card-actions" data-id="${escapeHtml(b.id)}">
@@ -446,7 +456,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       for(let i=0; i<limitRes; i++) {
         if (reserveCards[i]) cardsHtml += generateBookedCardHtml(reserveCards[i], 'res-booked');
-        else cardsHtml += `<div class="slot-box res-empty sb-empty ${isViewer ? 'viewer-hide' : ''}" data-hour="${hour}"><div class="sb-empty-text">+ Резерв<br><span style="font-size:11px; font-weight:normal;">Только ИМ</span></div></div>`;
+        else cardsHtml += `<div class="slot-box res-empty sb-empty ${isViewer ? 'viewer-hide' : ''}" data-hour="${hour}"><div class="sb-empty-text">+ Резерв<br><span style="font-size:11px; font-weight:normal;">Только ИМ и 3PL</span></div></div>`;
       }
     }
 
@@ -454,7 +464,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const hourCountBadge = totalBookingsForHour > 0
       ? `<span class="hour-count-badge" aria-label="Записей: ${totalBookingsForHour}" title="Записей: ${totalBookingsForHour}">${totalBookingsForHour > 99 ? '99+' : totalBookingsForHour}</span>`
       : '';
-    block.innerHTML = `<div class="hour-header"><span class="hour-period-label">${hour}:00 - ${hour+1}:00</span>${hourCountBadge}</div><div class="cards-grid">${cardsHtml}</div>`;
+    block.innerHTML = `<div class="hour-header"><span class="hour-period-label">${hour}:00 - ${hour+1}:00${isPulsExtraHour ? ' · возврат с БЕ' : ''}</span>${hourCountBadge}</div><div class="cards-grid">${cardsHtml}</div>`;
     window.dockslotLoadAdvisory?.applyHourCard(block, advisoryHoursByHour.get(Number(hour)), advisorySettings);
     container.appendChild(block);
   }
@@ -699,7 +709,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         mHourSelect.innerHTML = '';
 
         const selectedTypes = Array.from(document.querySelectorAll('#mSupplyTypesGroup input:checked')).map(cb => cb.value);
-        const isImOnly = selectedTypes.length === 1 && selectedTypes[0] === 'orders_im';
+        const isReserveOnly = isReserveEligibleTypes(selectedTypes);
         let hasSlots = false;
 
         const maxMain = settings.slots_per_hour || 5;
@@ -712,7 +722,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           hourBookings.forEach(b => {
             if (b.id === data.id) return; 
             const t = b.supply_types?.length ? b.supply_types : [b.supply_type];
-            if (t.length === 1 && t[0] === 'orders_im') {
+            if (isReserveEligibleTypes(t)) {
               if (rUsed < maxRes) rUsed++; else mUsed++;
             } else {
               mUsed++;
@@ -720,7 +730,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           });
 
           let canMove = false;
-          if (isImOnly) canMove = (rUsed < maxRes) || (mUsed < maxMain);
+          if (isReserveOnly) canMove = (rUsed < maxRes) || (mUsed < maxMain);
           else canMove = (mUsed < maxMain);
 
           // Всегда оставляем текущий слот доступным в форме редактирования.
