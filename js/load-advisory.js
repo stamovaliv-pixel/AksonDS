@@ -169,15 +169,57 @@
     };
   };
 
+  let lastAuthWarningAt = 0;
+  let lastSnapshotWarningAt = 0;
+
+  function warnThrottled(kind, message, error) {
+    const now = Date.now();
+    const key = kind === 'auth' ? 'lastAuthWarningAt' : 'lastSnapshotWarningAt';
+    const previous = kind === 'auth' ? lastAuthWarningAt : lastSnapshotWarningAt;
+    // Polling pages can retry automatically; avoid filling the browser console
+    // with the same warning while preserving a diagnostic at most once per minute.
+    if (now - previous < 60000) return;
+    if (key === 'lastAuthWarningAt') lastAuthWarningAt = now;
+    else lastSnapshotWarningAt = now;
+    console.warn(message, error || '');
+  }
+
   async function loadSnapshot(sb, fromDate, toDate, preview = false) {
     if (!sb || !fromDate || !toDate) return null;
+
+    // The RPC is intentionally not executable by the anon role. Check the
+    // SDK-managed session first so an expired/signed-out tab never sends this
+    // request with the public anon key as its Authorization identity.
+    // getSession() also waits for Supabase Auth initialization and performs its
+    // normal refresh flow when a refresh token is available.
+    if (typeof sb.auth?.getSession !== 'function') return null;
+
+    let session;
+    try {
+      const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+      if (sessionError) {
+        warnThrottled('auth', '[DockSlot load advisory] Auth session unavailable; snapshot request skipped:', sessionError.message || sessionError);
+        return null;
+      }
+      session = sessionData?.session || null;
+    } catch (sessionError) {
+      warnThrottled('auth', '[DockSlot load advisory] Auth session check failed; snapshot request skipped:', sessionError?.message || sessionError);
+      return null;
+    }
+
+    // A real user access token and matching user identity are required. Do not
+    // weaken PostgreSQL grants or attempt the RPC as anon when the session is absent.
+    if (!session?.user?.id || typeof session.access_token !== 'string' || !session.access_token.trim()) {
+      return null;
+    }
+
     const { data, error } = await sb.rpc('get_load_advisory_snapshot', {
       p_from: fromDate,
       p_to: toDate,
       p_preview: Boolean(preview)
     });
     if (error) {
-      console.warn('[DockSlot load advisory] Snapshot unavailable:', error.message || error);
+      warnThrottled('snapshot', '[DockSlot load advisory] Snapshot unavailable:', error.message || error);
       return null;
     }
     return data || null;
