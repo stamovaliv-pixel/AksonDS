@@ -1,3 +1,5 @@
+@charset "UTF-8";
+
 body {
   font-family: var(--font-main);
   background-color: var(--color-bg);
@@ -209,7 +211,7 @@ body {
 
 /* v4.1: dates blocked by an administrator */
 .day-cell.date-excluded { background: #fff1f2 !important; opacity: .7; }
-.day-cell.date-excluded::after { content: "Закрыто"; display:block; color:#be123c; font-size:10px; font-weight:700; margin-top:2px; }
+.day-cell.date-excluded::after { content: "\0417\0430\043A\0440\044B\0442\043E"; display:block; color:#be123c; font-size:10px; font-weight:700; margin-top:2px; }
 
 
 /* PULSE return-from-BE slots outside the standard DockSlot timetable. */

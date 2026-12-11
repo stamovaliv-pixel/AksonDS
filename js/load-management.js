@@ -54,7 +54,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const businessTodayISO = () => {
     const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Almaty', year: 'numeric', month: '2-digit', day: '2-digit'
+      timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit'
     }).formatToParts(new Date());
     const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     return `${values.year}-${values.month}-${values.day}`;
@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const pct = document.createElement('b');
         pct.textContent = day.load_percent === null || day.load_percent === undefined ? '—' : `${Math.round(Number(day.load_percent))}%`;
         const counts = document.createElement('small');
-        counts.textContent = `Всего ${Number(day.forecast_count || 0)} машин · основные места ${Number(day.forecast_main_count || 0)}/${Number(day.main_capacity || 0)} · резерв ИМ ${Number(day.forecast_reserve_count || 0)}/${Number(day.reserve_capacity || 0)}`;
+        counts.textContent = `Всего ${Number(day.forecast_count || 0)} машин · основные места ${Number(day.forecast_main_count || 0)}/${Number(day.main_capacity || 0)} · резерв ИМ/3PL ${Number(day.forecast_reserve_count || 0)}/${Number(day.reserve_capacity || 0)}`;
         metric.append(pct, tag);
         const note = document.createElement('p');
         note.textContent = day.high_concentration
