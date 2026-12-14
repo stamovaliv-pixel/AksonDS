@@ -11,6 +11,10 @@ const json = (body: unknown, status = 200) =>
 
 const isoDate = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const safeText = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const sha256Hex = async (bytes: Uint8Array) => {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -85,54 +89,124 @@ Deno.serve(async (req) => {
     const requestNo = Number(body.request_no || 0);
     if (!isoDate(arrivalDate) || !Number.isInteger(slotHour) || slotHour < 0 || slotHour > 23 ||
         !/^[0-9a-f-]{36}$/i.test(businessUnitId)) return json({ error: "Invalid booking fields" }, 400);
+
     const { data: mapping, error: mapError } = await db.from("puls_be_profile_map")
       .select("dockslot_profile_id,display_name").eq("puls_business_unit_id", businessUnitId).eq("is_active", true).maybeSingle();
     if (mapError || !mapping) return json({ error: "Для этой БЕ не настроено соответствие профилю DockSlot." }, 409);
 
-    let registryPath: string | null = null;
     const registryUrl = safeText(body.registry_url, 4000);
     const registryName = safeText(body.registry_name, 180);
-    if (registryUrl) {
+    const requestedRegistryAction = safeText(body.registry_action, 16).toLowerCase();
+    if (requestedRegistryAction && !["keep", "replace", "delete"].includes(requestedRegistryAction)) {
+      return json({ error: "Invalid registry_action. Use keep, replace or delete." }, 400);
+    }
+
+    // Old PULSE versions send only registry_url/name. An empty URL means KEEP,
+    // never delete. Explicit deletion is supported only with registry_action=delete.
+    const registryAction = requestedRegistryAction || (registryUrl ? "replace" : "keep");
+    if (registryAction === "replace" && !registryUrl) {
+      return json({ error: "registry_action=replace requires registry_url." }, 400);
+    }
+    if (registryAction !== "replace" && registryUrl) {
+      return json({ error: `registry_url must be omitted when registry_action=${registryAction}.` }, 400);
+    }
+    if (action === "reserve" && registryAction === "delete") {
+      return json({ error: "A registry cannot be deleted while creating a new booking." }, 400);
+    }
+
+    let registryPath: string | null = null;
+    if (registryAction === "replace") {
       const ext = (registryName.split(".").pop() || "").toLowerCase();
-      if (!["xlsx","xls","csv","ods"].includes(ext)) return json({ error: "Недопустимый формат реестра." }, 400);
+      if (!registryName || !["xlsx", "xls", "csv", "ods"].includes(ext)) {
+        return json({ error: "Недопустимый формат реестра или не указано имя файла." }, 400);
+      }
       const fileResponse = await fetch(registryUrl);
       if (!fileResponse.ok) return json({ error: "Не удалось получить реестр из ПУЛЬС." }, 502);
       const file = new Uint8Array(await fileResponse.arrayBuffer());
       if (!file.length || file.length > 20 * 1024 * 1024) return json({ error: "Реестр пустой или превышает 20 МБ." }, 413);
-      const path = `puls/${requestId}/${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await db.storage.from("registries").upload(path, file, {
-        upsert: false,
+
+      // Content-addressed path prevents repeated sync deliveries from creating
+      // one duplicate object per retry/update.
+      const contentHash = await sha256Hex(file);
+      registryPath = `puls/${requestId}/${contentHash}.${ext}`;
+      const { error: uploadError } = await db.storage.from("registries").upload(registryPath, file, {
+        upsert: true,
         contentType: fileResponse.headers.get("content-type") || "application/octet-stream",
       });
       if (uploadError) return json({ error: "Не удалось сохранить реестр в DockSlot." }, 502);
-      registryPath = path;
     }
 
-    const { data: existingLink } = await db.from("puls_booking_links")
-      .select("dockslot_booking_id").eq("puls_request_id", requestId).maybeSingle();
+    const { data: existingLink, error: linkLookupError } = await db.from("puls_booking_links")
+      .select("dockslot_booking_id,registry_file_name").eq("puls_request_id", requestId).maybeSingle();
+    if (linkLookupError) {
+      if (registryPath) await db.storage.from("registries").remove([registryPath]);
+      return json({ error: linkLookupError.message }, 500);
+    }
 
     if (action === "update" && existingLink?.dockslot_booking_id) {
-      const { data: oldBooking } = await db.from("bookings").select("registry_file_url")
-        .eq("id", existingLink.dockslot_booking_id).maybeSingle();
+      const { data: oldBooking, error: oldBookingError } = await db.from("bookings")
+        .select("registry_file_url").eq("id", existingLink.dockslot_booking_id).maybeSingle();
+      if (oldBookingError || !oldBooking) {
+        if (registryPath) await db.storage.from("registries").remove([registryPath]);
+        return json({ error: oldBookingError?.message || "Существующая бронь DockSlot не найдена." }, 404);
+      }
+
       const updatePayload: Record<string, unknown> = {
-        slot_date: arrivalDate, slot_hour: slotHour, comment, registry_file_url: registryPath,
+        slot_date: arrivalDate,
+        slot_hour: slotHour,
+        comment,
       };
+      // The key safety rule: KEEP omits registry_file_url from the UPDATE entirely.
+      if (registryAction === "replace") updatePayload.registry_file_url = registryPath;
+      if (registryAction === "delete") updatePayload.registry_file_url = null;
+
       const { error: updateError } = await db.from("bookings").update(updatePayload)
         .eq("id", existingLink.dockslot_booking_id);
-      if (updateError) return json({ error: updateError.message }, 409);
-      if (oldBooking?.registry_file_url && oldBooking.registry_file_url !== registryPath) {
-        await db.storage.from("registries").remove([oldBooking.registry_file_url]);
+      if (updateError) {
+        if (registryPath && registryPath !== oldBooking.registry_file_url) {
+          const { data: pathInUse, error: checkError } = await db.from("bookings")
+            .select("id").eq("registry_file_url", registryPath).limit(1).maybeSingle();
+          if (!checkError && !pathInUse) await db.storage.from("registries").remove([registryPath]);
+        }
+        return json({ error: updateError.message }, 409);
       }
-      const { error: linkError } = await db.from("puls_booking_links").update({
-        arrival_date: arrivalDate, slot_hour: slotHour, last_source: "puls",
-        registry_file_name: registryName || null,
-        sync_version: Date.now(), updated_at: new Date().toISOString(),
-      }).eq("puls_request_id", requestId);
-      if (linkError) return json({ error: linkError.message }, 500);
-      return json({ ok: true, booking_id: existingLink.dockslot_booking_id, arrival_date: arrivalDate, slot_hour: slotHour });
+
+      const linkUpdate: Record<string, unknown> = {
+        arrival_date: arrivalDate,
+        slot_hour: slotHour,
+        last_source: "puls",
+        sync_version: Date.now(),
+        updated_at: new Date().toISOString(),
+      };
+      if (registryAction === "replace") linkUpdate.registry_file_name = registryName;
+      if (registryAction === "delete") linkUpdate.registry_file_name = null;
+      const { error: linkUpdateError } = await db.from("puls_booking_links")
+        .update(linkUpdate).eq("puls_request_id", requestId);
+      if (linkUpdateError) {
+        // Keep both objects if the metadata update fails; do not destroy the old copy.
+        return json({ error: linkUpdateError.message, booking_updated: true, registry_cleanup: "skipped" }, 500);
+      }
+
+      // Remove the previous file only after the booking and integration link are saved.
+      let cleanupWarning: string | null = null;
+      const oldPath = oldBooking.registry_file_url;
+      if ((registryAction === "replace" || registryAction === "delete") && oldPath && oldPath !== registryPath) {
+        const { error: removeError } = await db.storage.from("registries").remove([oldPath]);
+        if (removeError) cleanupWarning = removeError.message;
+      }
+
+      return json({
+        ok: true,
+        booking_id: existingLink.dockslot_booking_id,
+        arrival_date: arrivalDate,
+        slot_hour: slotHour,
+        registry_action: registryAction,
+        ...(cleanupWarning ? { registry_cleanup_warning: cleanupWarning } : {}),
+      });
     }
 
     if (existingLink?.dockslot_booking_id) {
+      if (registryPath) await db.storage.from("registries").remove([registryPath]);
       return json({ error: "Для заявки уже существует бронь DockSlot. Используйте update." }, 409);
     }
 
@@ -149,19 +223,27 @@ Deno.serve(async (req) => {
       comment,
       status: "active",
     }).select("id").single();
-    if (bookingError || !booking) return json({ error: bookingError?.message || "Не удалось создать бронь." }, 409);
-
-    const { error: linkError } = await db.from("puls_booking_links").insert({
-      puls_request_id: requestId, puls_request_no: requestNo || null,
-      dockslot_booking_id: booking.id, puls_business_unit_id: businessUnitId,
-      arrival_date: arrivalDate, slot_hour: slotHour, display_name: mapping.display_name,
-      registry_file_name: registryName || null,
-    });
-    if (linkError) {
-      await db.from("bookings").update({ status: "cancelled" }).eq("id", booking.id);
-      return json({ error: "Бронь создана, но связь не сохранена: " + linkError.message }, 500);
+    if (bookingError || !booking) {
+      if (registryPath) await db.storage.from("registries").remove([registryPath]);
+      return json({ error: bookingError?.message || "Не удалось создать бронь." }, 409);
     }
-    return json({ ok: true, booking_id: booking.id, arrival_date: arrivalDate, slot_hour: slotHour });
+
+    const { error: createLinkError } = await db.from("puls_booking_links").insert({
+      puls_request_id: requestId,
+      puls_request_no: requestNo || null,
+      dockslot_booking_id: booking.id,
+      puls_business_unit_id: businessUnitId,
+      arrival_date: arrivalDate,
+      slot_hour: slotHour,
+      display_name: mapping.display_name,
+      registry_file_name: registryPath ? registryName : null,
+    });
+    if (createLinkError) {
+      await db.from("bookings").update({ status: "cancelled" }).eq("id", booking.id);
+      if (registryPath) await db.storage.from("registries").remove([registryPath]);
+      return json({ error: "Бронь создана, но связь не сохранена: " + createLinkError.message }, 500);
+    }
+    return json({ ok: true, booking_id: booking.id, arrival_date: arrivalDate, slot_hour: slotHour, registry_action: registryPath ? "replace" : "keep" });
   }
 
   if (action === "cancel") {
