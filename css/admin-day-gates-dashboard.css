@@ -1,0 +1,203 @@
+/* DockSlot — закреплённая оперативная сводка занятости ворот на странице дня администратора. */
+.gate-ops-dashboard[hidden] { display: none !important; }
+.gate-ops-dashboard {
+  position: sticky;
+  top: 8px;
+  z-index: 120;
+  box-sizing: border-box;
+  max-height: min(340px, calc(100vh - 20px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0 0 18px;
+  padding: 14px 16px 11px;
+  border: 1px solid rgba(148, 163, 184, .34);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .97);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, .12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.gate-ops-dashboard::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  height: 3px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(90deg, var(--color-gradient-start), var(--color-gradient-end));
+  pointer-events: none;
+}
+.gate-ops-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.gate-ops-heading { min-width: 0; }
+.gate-ops-eyebrow {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .11em;
+}
+.gate-ops-heading h3 {
+  margin: 0;
+  color: var(--color-text-main);
+  font-size: 16px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.gate-ops-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  text-align: right;
+}
+.gate-ops-date {
+  padding: 4px 8px;
+  border: 1px solid rgba(59, 130, 246, .18);
+  border-radius: 999px;
+  background: rgba(59, 130, 246, .07);
+  color: #2563eb;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.gate-ops-updated { white-space: nowrap; }
+.gate-ops-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.gate-ops-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 96px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+.gate-ops-metric-value {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.gate-ops-metric-label { color: var(--color-text-muted); font-size: 10px; font-weight: 700; }
+.gate-ops-metric-busy { border-color: rgba(239, 68, 68, .2); background: rgba(254, 242, 242, .76); }
+.gate-ops-metric-busy .gate-ops-metric-value { color: #dc2626; }
+.gate-ops-metric-free { border-color: rgba(16, 185, 129, .2); background: rgba(236, 253, 245, .76); }
+.gate-ops-metric-free .gate-ops-metric-value { color: #059669; }
+.gate-ops-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 10px;
+}
+.gate-ops-column {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: rgba(248, 250, 252, .76);
+}
+.gate-ops-column-busy { border-left: 3px solid #ef4444; }
+.gate-ops-column-free { border-left: 3px solid #10b981; }
+.gate-ops-column-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.gate-ops-column-heading h4 {
+  margin: 0;
+  color: var(--color-text-main);
+  font-size: 11px;
+  font-weight: 800;
+}
+.gate-ops-column-caption { color: var(--color-text-muted); font-size: 9px; text-align: right; }
+.gate-ops-list { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.gate-ops-gate-card {
+  flex: 1 1 190px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 7px 8px;
+  border: 1px solid rgba(239, 68, 68, .24);
+  border-radius: 7px;
+  background: #fff;
+}
+.gate-ops-gate-card.is-conflict { border-color: #f59e0b; background: #fffbeb; }
+.gate-ops-gate-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.gate-ops-gate-card-head strong { color: #b91c1c; font-size: 11px; font-weight: 800; }
+.gate-ops-gate-card-head span { color: #dc2626; font-size: 9px; font-weight: 750; white-space: nowrap; }
+.gate-ops-gate-card.is-conflict .gate-ops-gate-card-head strong,
+.gate-ops-gate-card.is-conflict .gate-ops-gate-card-head span { color: #b45309; }
+.gate-ops-booking { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.gate-ops-booking + .gate-ops-booking { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(148, 163, 184, .42); }
+.gate-ops-booking strong { overflow: hidden; color: var(--color-text-main); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.gate-ops-booking small { color: var(--color-text-muted); font-size: 9px; line-height: 1.35; }
+.gate-ops-free-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 29px;
+  padding: 5px 8px;
+  border: 1px solid rgba(16, 185, 129, .23);
+  border-radius: 7px;
+  background: #fff;
+  color: #047857;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.gate-ops-free-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .10); }
+.gate-ops-empty { padding: 7px 8px; color: var(--color-text-muted); font-size: 10px; }
+.gate-ops-empty.is-warning { color: #b45309; }
+.gate-ops-footnote { margin-top: 7px; color: var(--color-text-muted); font-size: 9px; line-height: 1.35; }
+
+html[data-theme="dark"] .gate-ops-dashboard {
+  border-color: rgba(100, 116, 139, .48);
+  background: rgba(17, 25, 35, .97);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .34);
+}
+html[data-theme="dark"] .gate-ops-date { border-color: rgba(96, 165, 250, .25); background: rgba(30, 64, 175, .18); color: #93c5fd; }
+html[data-theme="dark"] .gate-ops-metric,
+html[data-theme="dark"] .gate-ops-column { border-color: rgba(100, 116, 139, .36); background: rgba(30, 41, 59, .66); }
+html[data-theme="dark"] .gate-ops-metric-busy { border-color: rgba(248, 113, 113, .28); background: rgba(127, 29, 29, .16); }
+html[data-theme="dark"] .gate-ops-metric-busy .gate-ops-metric-value { color: #fca5a5; }
+html[data-theme="dark"] .gate-ops-metric-free { border-color: rgba(52, 211, 153, .25); background: rgba(6, 95, 70, .16); }
+html[data-theme="dark"] .gate-ops-metric-free .gate-ops-metric-value { color: #6ee7b7; }
+html[data-theme="dark"] .gate-ops-gate-card,
+html[data-theme="dark"] .gate-ops-free-chip { border-color: rgba(100, 116, 139, .4); background: #111923; }
+html[data-theme="dark"] .gate-ops-gate-card { border-color: rgba(248, 113, 113, .3); }
+html[data-theme="dark"] .gate-ops-gate-card-head strong,
+html[data-theme="dark"] .gate-ops-gate-card-head span { color: #fca5a5; }
+html[data-theme="dark"] .gate-ops-gate-card.is-conflict { border-color: rgba(251, 191, 36, .44); background: rgba(120, 53, 15, .16); }
+html[data-theme="dark"] .gate-ops-gate-card.is-conflict .gate-ops-gate-card-head strong,
+html[data-theme="dark"] .gate-ops-gate-card.is-conflict .gate-ops-gate-card-head span { color: #fcd34d; }
+html[data-theme="dark"] .gate-ops-free-chip { color: #6ee7b7; }
+html[data-theme="dark"] .gate-ops-empty.is-warning { color: #fbbf24; }
+
+@media (max-width: 760px) {
+  .gate-ops-dashboard { top: 5px; max-height: min(360px, calc(100vh - 10px)); padding: 11px 10px 9px; }
+  .gate-ops-header { align-items: flex-start; }
+  .gate-ops-heading h3 { font-size: 14px; }
+  .gate-ops-meta { flex-direction: column; align-items: flex-end; gap: 3px; font-size: 9px; }
+  .gate-ops-columns { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .gate-ops-column { padding: 8px; }
+  .gate-ops-gate-card { flex-basis: 100%; }
+  .gate-ops-footnote { font-size: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-ops-dashboard { scroll-behavior: auto; }
+}

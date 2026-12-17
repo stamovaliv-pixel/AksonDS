@@ -285,6 +285,156 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const { data: bookings } = await bookingsQuery;
 
+  // Оперативный дашборд ворот доступен администраторам и не зависит от фильтра избранных поставщиков.
+  const gateDashboard = isAdmin ? document.getElementById('gateOperationsDashboard') : null;
+  let gateDashboardBookings = favoriteFilterActive ? [] : (bookings || []);
+  let gateDirectoryReady = false;
+  let gateDirectoryError = '';
+  const knownGatesByKey = new Map();
+  const normalizeGateKey = (value) => String(value ?? '').trim().toLocaleLowerCase('ru-RU');
+  const displayGateValue = (value) => String(value ?? '').trim();
+  const rememberGate = (value) => {
+    const label = displayGateValue(value);
+    const key = normalizeGateKey(label);
+    if (key && !knownGatesByKey.has(key)) knownGatesByKey.set(key, label);
+  };
+  const sortGateLabels = (values) => values.sort((a, b) => a.localeCompare(b, 'ru-RU', { numeric: true, sensitivity: 'base' }));
+  const formatGateTime = (value) => value ? String(value).slice(0, 5) : '';
+  const getGateCompanyName = (booking) => {
+    const relation = booking?.profiles;
+    const profileRow = Array.isArray(relation) ? relation[0] : relation;
+    return String(profileRow?.company_name || 'Неизвестный поставщик');
+  };
+  const renderGateOperationsDashboard = () => {
+    if (!gateDashboard) return;
+    gateDashboard.hidden = false;
+
+    const busyByGate = new Map();
+    (gateDashboardBookings || []).forEach((booking) => {
+      const gateLabel = displayGateValue(booking.gate_number);
+      if (!gateLabel) return;
+      rememberGate(gateLabel);
+      // По действующему правилу DockSlot ворота освобождаются только после отметки «Убыл».
+      if (booking.departure_time) return;
+      const gateKey = normalizeGateKey(gateLabel);
+      if (!busyByGate.has(gateKey)) busyByGate.set(gateKey, []);
+      busyByGate.get(gateKey).push(booking);
+    });
+
+    const allGateLabels = sortGateLabels([...knownGatesByKey.values()]);
+    const occupiedGates = allGateLabels.filter((label) => busyByGate.has(normalizeGateKey(label)));
+    const freeGates = allGateLabels.filter((label) => !busyByGate.has(normalizeGateKey(label)));
+    const busyCount = document.getElementById('gateOpsBusyCount');
+    const freeCount = document.getElementById('gateOpsFreeCount');
+    const dateNode = document.getElementById('gateOpsDate');
+    const updatedNode = document.getElementById('gateOpsUpdated');
+    const occupiedList = document.getElementById('gateOpsOccupiedList');
+    const freeList = document.getElementById('gateOpsFreeList');
+    const footnote = document.getElementById('gateOpsFootnote');
+
+    if (busyCount) busyCount.textContent = String(occupiedGates.length);
+    if (freeCount) freeCount.textContent = gateDirectoryReady && !gateDirectoryError ? String(freeGates.length) : '—';
+    if (dateNode) dateNode.textContent = document.getElementById('dateDisplay')?.textContent || selectedDate;
+    if (updatedNode) {
+      const nowLabel = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).format(new Date());
+      updatedNode.textContent = `Обновлено ${nowLabel} МСК`;
+    }
+
+    if (occupiedList) {
+      occupiedList.innerHTML = occupiedGates.length ? occupiedGates.map((gateLabel) => {
+        const entries = busyByGate.get(normalizeGateKey(gateLabel)) || [];
+        const conflictClass = entries.length > 1 ? ' is-conflict' : '';
+        const entriesHtml = entries.map((booking) => {
+          const arrival = formatGateTime(booking.arrival_time);
+          const hasSlotHour = booking.slot_hour !== null && booking.slot_hour !== undefined && String(booking.slot_hour).trim() !== '';
+          const slotHour = hasSlotHour && Number.isFinite(Number(booking.slot_hour)) ? `${String(booking.slot_hour).padStart(2, '0')}:00` : '—';
+          const statusText = arrival
+            ? `На территории · прибыл ${escapeHtml(arrival)}`
+            : `Закреплено · ожидается прибытие, слот ${escapeHtml(slotHour)}`;
+          return `<div class="gate-ops-booking"><strong>${escapeHtml(getGateCompanyName(booking))}</strong><small>${statusText}</small></div>`;
+        }).join('');
+        const stateLabel = entries.length > 1 ? 'Конфликт' : (entries[0]?.arrival_time ? 'На территории' : 'Закреплено');
+        return `<article class="gate-ops-gate-card is-busy${conflictClass}"><div class="gate-ops-gate-card-head"><strong>Ворота ${escapeHtml(gateLabel)}</strong><span>${stateLabel}</span></div>${entriesHtml}</article>`;
+      }).join('') : '<div class="gate-ops-empty">Сейчас нет занятых ворот.</div>';
+    }
+
+    if (freeList) {
+      if (!gateDirectoryReady && !gateDirectoryError) {
+        freeList.innerHTML = '<div class="gate-ops-empty">Загрузка списка ворот…</div>';
+      } else if (gateDirectoryError) {
+        freeList.innerHTML = '<div class="gate-ops-empty is-warning">Не удалось загрузить полный список ворот. Свободные ворота не рассчитываются.</div>';
+      } else if (!allGateLabels.length) {
+        freeList.innerHTML = '<div class="gate-ops-empty">В истории пока нет назначенных номеров ворот.</div>';
+      } else if (!freeGates.length) {
+        freeList.innerHTML = '<div class="gate-ops-empty">Свободных ворот нет.</div>';
+      } else {
+        freeList.innerHTML = freeGates.map((gateLabel) => `<span class="gate-ops-free-chip"><span class="gate-ops-free-dot"></span>Ворота ${escapeHtml(gateLabel)}</span>`).join('');
+      }
+    }
+
+    if (footnote) {
+      footnote.textContent = gateDirectoryError
+        ? 'Не удалось прочитать историю назначений. Показаны занятые ворота из текущих записей; перечень свободных ворот скрыт, чтобы не показывать неполные данные.'
+        : 'Перечень известных ворот формируется по всем ранее назначенным номерам. Ворота считаются занятыми до фиксации времени убытия. Данные обновляются автоматически каждые 30 секунд.';
+    }
+  };
+
+  const loadKnownGateDirectory = async () => {
+    const pageSize = 500;
+    let offset = 0;
+    try {
+      while (true) {
+        const { data, error } = await sb.from('bookings')
+          .select('id, gate_number')
+          .not('gate_number', 'is', null)
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const rows = data || [];
+        rows.forEach((row) => rememberGate(row.gate_number));
+        if (rows.length < pageSize) break;
+        offset += pageSize;
+      }
+      gateDirectoryReady = true;
+    } catch (error) {
+      gateDirectoryError = error?.message || 'Не удалось загрузить перечень ворот';
+      console.warn('Не удалось загрузить историю номеров ворот для оперативного дашборда:', error);
+    }
+    renderGateOperationsDashboard();
+  };
+
+  let gateDashboardRefreshInFlight = false;
+  const refreshGateOperationsDashboard = async () => {
+    if (!gateDashboard || gateDashboardRefreshInFlight) return;
+    gateDashboardRefreshInFlight = true;
+    try {
+      const { data, error } = await sb.from('bookings')
+        .select('id, slot_hour, gate_number, arrival_time, departure_time, profiles(company_name)')
+        .eq('slot_date', selectedDate)
+        .eq('status', 'active');
+      if (error) {
+        console.warn('Не удалось обновить оперативную информацию по воротам:', error.message);
+        return;
+      }
+      gateDashboardBookings = data || [];
+      renderGateOperationsDashboard();
+    } finally {
+      gateDashboardRefreshInFlight = false;
+    }
+  };
+
+  if (gateDashboard) {
+    renderGateOperationsDashboard();
+    loadKnownGateDirectory();
+    // Любые изменения ворот/прибытия/убытия от других диспетчеров попадут в сводку без перезагрузки страницы.
+    if (favoriteFilterActive) refreshGateOperationsDashboard();
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshGateOperationsDashboard();
+    }, 30000);
+  }
+
   const advisorySnapshot = window.dockslotLoadAdvisory?.loadSnapshot
     ? await window.dockslotLoadAdvisory.loadSnapshot(sb, selectedDate, selectedDate)
     : null;
@@ -607,6 +757,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         e.target.value = previousValue;
       } else if (booking) {
         booking[fieldName] = valueToSave;
+        if (gateDashboard) {
+          const dashboardBooking = (gateDashboardBookings || []).find((row) => String(row.id) === String(id));
+          if (dashboardBooking) {
+            dashboardBooking[fieldName] = valueToSave;
+            if (fieldName === 'gate_number') rememberGate(valueToSave);
+            renderGateOperationsDashboard();
+          }
+        }
         const { error: syncError } = await sb.functions.invoke('dockslot-puls-sync', {
           body: { action: 'upsert', booking_id: id }
         });

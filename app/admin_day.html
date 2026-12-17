@@ -177,6 +177,7 @@
   </style>
 
   <link rel="stylesheet" href="../css/dark-mode.css?v=4">
+  <link rel="stylesheet" href="../css/admin-day-gates-dashboard.css?v=20261217-gates-ops-v1">
   <link rel="stylesheet" href="../css/mobile-refinements.css?v=2" media="(max-width: 767px)">
   <style id="akson-modal-polish">
     /* Поле загрузки реестра: содержимое строго по центру рамки, имя длинного файла не смещает кнопку. */
@@ -255,6 +256,33 @@
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;"><h2 style="margin: 0; font-size: 20px;">Слоты на: <span id="dateDisplay" style="color: var(--color-primary);">...</span></h2><div class="favorite-filter-mount" id="favoritesFilterMount"></div></div>
     </div>
     <div id="loadAdvisoryDayDetail" aria-live="polite"></div>
+    <section id="gateOperationsDashboard" class="gate-ops-dashboard" aria-label="Оперативная информация по воротам" aria-live="polite" hidden>
+      <div class="gate-ops-header">
+        <div class="gate-ops-heading">
+          <span class="gate-ops-eyebrow">ОПЕРАТИВНАЯ ИНФОРМАЦИЯ</span>
+          <h3>Состояние ворот</h3>
+        </div>
+        <div class="gate-ops-meta">
+          <span class="gate-ops-date" id="gateOpsDate">—</span>
+          <span class="gate-ops-updated" id="gateOpsUpdated">Обновление…</span>
+        </div>
+      </div>
+      <div class="gate-ops-summary" aria-label="Сводка по воротам">
+        <div class="gate-ops-metric gate-ops-metric-busy"><span class="gate-ops-metric-value" id="gateOpsBusyCount">0</span><span class="gate-ops-metric-label">Занято</span></div>
+        <div class="gate-ops-metric gate-ops-metric-free"><span class="gate-ops-metric-value" id="gateOpsFreeCount">—</span><span class="gate-ops-metric-label">Свободно</span></div>
+      </div>
+      <div class="gate-ops-columns">
+        <section class="gate-ops-column gate-ops-column-busy">
+          <div class="gate-ops-column-heading"><h4>Занятые ворота</h4><span class="gate-ops-column-caption">без отметки об убытии</span></div>
+          <div class="gate-ops-list" id="gateOpsOccupiedList"><div class="gate-ops-empty">Загрузка…</div></div>
+        </section>
+        <section class="gate-ops-column gate-ops-column-free">
+          <div class="gate-ops-column-heading"><h4>Свободные ворота</h4><span class="gate-ops-column-caption">нет активного назначения</span></div>
+          <div class="gate-ops-list" id="gateOpsFreeList"><div class="gate-ops-empty">Загрузка списка ворот…</div></div>
+        </section>
+      </div>
+      <div class="gate-ops-footnote" id="gateOpsFootnote">Список ворот формируется по ранее назначенным номерам. Обновление каждые 30 секунд.</div>
+    </section>
     <div id="hoursContainer">
       <div style="padding: 40px; text-align: center; color: var(--color-text-muted);">Загрузка расписания...</div>
     </div>
@@ -413,7 +441,7 @@
   <script src="../js/admin-navigation.js?v=20261124-messenger-v1-4"></script>
   <script src="../js/load-advisory.js?v=auth-session-guard-v1"></script>
   <script src="../js/vzu-documents.js?v=20261126-v1"></script>
-  <script src="../js/admin_day.js?v=20261206-3pl-text-text"></script>
+  <script src="../js/admin_day.js?v=20261217-gates-ops-v1"></script>
   
   <script src="../js/ai-ds.js?v=20261118-doxi-flip-fix-1-13"></script>
   <script src="../js/chat.js?v=20261127-messenger-v1-20"></script>
