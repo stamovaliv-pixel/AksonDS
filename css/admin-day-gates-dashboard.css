@@ -5,13 +5,14 @@
   top: 8px;
   z-index: 120;
   box-sizing: border-box;
-  max-height: min(340px, calc(100vh - 20px));
-  overflow: auto;
-  overscroll-behavior: contain;
+  width: 100%;
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
   margin: 0 0 18px;
   padding: 14px 16px 11px;
   border: 1px solid rgba(148, 163, 184, .34);
-  border-radius: 12px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, .97);
   box-shadow: 0 8px 22px rgba(15, 23, 42, .12);
   backdrop-filter: blur(12px);
@@ -24,7 +25,7 @@
   left: -1px;
   right: -1px;
   height: 3px;
-  border-radius: 12px 12px 0 0;
+  border-radius: 18px 18px 0 0;
   background: linear-gradient(90deg, var(--color-gradient-start), var(--color-gradient-end));
   pointer-events: none;
 }
@@ -100,11 +101,14 @@
 .gate-ops-metric-free .gate-ops-metric-value { color: #059669; }
 .gate-ops-columns {
   display: grid;
+  width: 100%;
+  min-width: 0;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
   gap: 10px;
 }
 .gate-ops-column {
   min-width: 0;
+  overflow: hidden;
   padding: 9px 10px;
   border: 1px solid var(--color-border);
   border-radius: 9px;
@@ -136,12 +140,15 @@
   border-radius: 7px;
   background: #fff;
 }
-.gate-ops-gate-card.is-conflict { border-color: #f59e0b; background: #fffbeb; }
+.gate-ops-gate-card.is-conflict,
+.gate-ops-gate-card.is-outside-directory { border-color: #f59e0b; background: #fffbeb; }
 .gate-ops-gate-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .gate-ops-gate-card-head strong { color: #b91c1c; font-size: 11px; font-weight: 800; }
 .gate-ops-gate-card-head span { color: #dc2626; font-size: 9px; font-weight: 750; white-space: nowrap; }
 .gate-ops-gate-card.is-conflict .gate-ops-gate-card-head strong,
-.gate-ops-gate-card.is-conflict .gate-ops-gate-card-head span { color: #b45309; }
+.gate-ops-gate-card.is-conflict .gate-ops-gate-card-head span,
+.gate-ops-gate-card.is-outside-directory .gate-ops-gate-card-head strong,
+.gate-ops-gate-card.is-outside-directory .gate-ops-gate-card-head span { color: #b45309; }
 .gate-ops-booking { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .gate-ops-booking + .gate-ops-booking { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(148, 163, 184, .42); }
 .gate-ops-booking strong { overflow: hidden; color: var(--color-text-main); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
@@ -159,6 +166,7 @@
   font-size: 10px;
   font-weight: 750;
   white-space: nowrap;
+  max-width: 100%;
 }
 .gate-ops-free-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .10); }
 .gate-ops-empty { padding: 7px 8px; color: var(--color-text-muted); font-size: 10px; }
@@ -182,20 +190,25 @@ html[data-theme="dark"] .gate-ops-free-chip { border-color: rgba(100, 116, 139, 
 html[data-theme="dark"] .gate-ops-gate-card { border-color: rgba(248, 113, 113, .3); }
 html[data-theme="dark"] .gate-ops-gate-card-head strong,
 html[data-theme="dark"] .gate-ops-gate-card-head span { color: #fca5a5; }
-html[data-theme="dark"] .gate-ops-gate-card.is-conflict { border-color: rgba(251, 191, 36, .44); background: rgba(120, 53, 15, .16); }
+html[data-theme="dark"] .gate-ops-gate-card.is-conflict,
+html[data-theme="dark"] .gate-ops-gate-card.is-outside-directory { border-color: rgba(251, 191, 36, .44); background: rgba(120, 53, 15, .16); }
 html[data-theme="dark"] .gate-ops-gate-card.is-conflict .gate-ops-gate-card-head strong,
-html[data-theme="dark"] .gate-ops-gate-card.is-conflict .gate-ops-gate-card-head span { color: #fcd34d; }
+html[data-theme="dark"] .gate-ops-gate-card.is-conflict .gate-ops-gate-card-head span,
+html[data-theme="dark"] .gate-ops-gate-card.is-outside-directory .gate-ops-gate-card-head strong,
+html[data-theme="dark"] .gate-ops-gate-card.is-outside-directory .gate-ops-gate-card-head span { color: #fcd34d; }
 html[data-theme="dark"] .gate-ops-free-chip { color: #6ee7b7; }
 html[data-theme="dark"] .gate-ops-empty.is-warning { color: #fbbf24; }
 
 @media (max-width: 760px) {
-  .gate-ops-dashboard { top: 5px; max-height: min(360px, calc(100vh - 10px)); padding: 11px 10px 9px; }
+  .gate-ops-dashboard { top: 5px; padding: 11px 10px 9px; border-radius: 16px; }
   .gate-ops-header { align-items: flex-start; }
   .gate-ops-heading h3 { font-size: 14px; }
   .gate-ops-meta { flex-direction: column; align-items: flex-end; gap: 3px; font-size: 9px; }
   .gate-ops-columns { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .gate-ops-column { padding: 8px; }
   .gate-ops-gate-card { flex-basis: 100%; }
+  .gate-ops-gate-card-head { flex-wrap: wrap; }
+  .gate-ops-free-chip { white-space: normal; }
   .gate-ops-footnote { font-size: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

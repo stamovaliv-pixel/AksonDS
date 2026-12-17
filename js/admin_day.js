@@ -288,42 +288,48 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Оперативный дашборд ворот доступен администраторам и не зависит от фильтра избранных поставщиков.
   const gateDashboard = isAdmin ? document.getElementById('gateOperationsDashboard') : null;
   let gateDashboardBookings = favoriteFilterActive ? [] : (bookings || []);
-  let gateDirectoryReady = false;
-  let gateDirectoryError = '';
-  const knownGatesByKey = new Map();
+  let configuredGateCount = 10;
+  let gateSettingsReady = false;
+  let gateSettingsError = '';
   const normalizeGateKey = (value) => String(value ?? '').trim().toLocaleLowerCase('ru-RU');
   const displayGateValue = (value) => String(value ?? '').trim();
-  const rememberGate = (value) => {
-    const label = displayGateValue(value);
-    const key = normalizeGateKey(label);
-    if (key && !knownGatesByKey.has(key)) knownGatesByKey.set(key, label);
-  };
-  const sortGateLabels = (values) => values.sort((a, b) => a.localeCompare(b, 'ru-RU', { numeric: true, sensitivity: 'base' }));
   const formatGateTime = (value) => value ? String(value).slice(0, 5) : '';
   const getGateCompanyName = (booking) => {
     const relation = booking?.profiles;
     const profileRow = Array.isArray(relation) ? relation[0] : relation;
     return String(profileRow?.company_name || 'Неизвестный поставщик');
   };
+  const configuredGateLabels = () => Array.from({ length: configuredGateCount }, (_, index) => String(index + 1));
+  const configuredGateKey = (value) => {
+    const label = displayGateValue(value);
+    const match = label.match(/^(?:ворота\s*)?(?:№\s*)?0*(\d+)$/i);
+    if (!match) return null;
+    const number = Number(match[1]);
+    return Number.isInteger(number) && number >= 1 && number <= configuredGateCount ? String(number) : null;
+  };
+
   const renderGateOperationsDashboard = () => {
     if (!gateDashboard) return;
     gateDashboard.hidden = false;
 
     const busyByGate = new Map();
+    const unlistedBusyByGate = new Map();
+    const unlistedGateLabels = new Map();
     (gateDashboardBookings || []).forEach((booking) => {
-      const gateLabel = displayGateValue(booking.gate_number);
-      if (!gateLabel) return;
-      rememberGate(gateLabel);
-      // По действующему правилу DockSlot ворота освобождаются только после отметки «Убыл».
-      if (booking.departure_time) return;
-      const gateKey = normalizeGateKey(gateLabel);
-      if (!busyByGate.has(gateKey)) busyByGate.set(gateKey, []);
-      busyByGate.get(gateKey).push(booking);
+      const rawGateLabel = displayGateValue(booking.gate_number);
+      if (!rawGateLabel || booking.departure_time) return;
+
+      const gateKey = configuredGateKey(rawGateLabel);
+      const destinationMap = gateKey ? busyByGate : unlistedBusyByGate;
+      const destinationKey = gateKey || normalizeGateKey(rawGateLabel);
+      if (!destinationMap.has(destinationKey)) destinationMap.set(destinationKey, []);
+      if (!gateKey && !unlistedGateLabels.has(destinationKey)) unlistedGateLabels.set(destinationKey, rawGateLabel);
+      destinationMap.get(destinationKey).push(booking);
     });
 
-    const allGateLabels = sortGateLabels([...knownGatesByKey.values()]);
-    const occupiedGates = allGateLabels.filter((label) => busyByGate.has(normalizeGateKey(label)));
-    const freeGates = allGateLabels.filter((label) => !busyByGate.has(normalizeGateKey(label)));
+    const allGateLabels = configuredGateLabels();
+    const occupiedGates = allGateLabels.filter((label) => busyByGate.has(label));
+    const freeGates = allGateLabels.filter((label) => !busyByGate.has(label));
     const busyCount = document.getElementById('gateOpsBusyCount');
     const freeCount = document.getElementById('gateOpsFreeCount');
     const dateNode = document.getElementById('gateOpsDate');
@@ -331,9 +337,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const occupiedList = document.getElementById('gateOpsOccupiedList');
     const freeList = document.getElementById('gateOpsFreeList');
     const footnote = document.getElementById('gateOpsFootnote');
+    const unlistedEntries = [...unlistedBusyByGate.entries()].map(([key, entries]) => ({
+      key,
+      label: unlistedGateLabels.get(key) || key,
+      entries
+    }));
 
-    if (busyCount) busyCount.textContent = String(occupiedGates.length);
-    if (freeCount) freeCount.textContent = gateDirectoryReady && !gateDirectoryError ? String(freeGates.length) : '—';
+    if (busyCount) busyCount.textContent = String(occupiedGates.length + unlistedEntries.length);
+    if (freeCount) freeCount.textContent = gateSettingsReady ? String(freeGates.length) : '—';
     if (dateNode) dateNode.textContent = document.getElementById('dateDisplay')?.textContent || selectedDate;
     if (updatedNode) {
       const nowLabel = new Intl.DateTimeFormat('ru-RU', {
@@ -342,31 +353,35 @@ document.addEventListener('DOMContentLoaded', async () => {
       updatedNode.textContent = `Обновлено ${nowLabel} МСК`;
     }
 
+    const renderOccupiedCard = (gateLabel, entries, outsideDirectory = false) => {
+      const conflictClass = entries.length > 1 ? ' is-conflict' : '';
+      const entriesHtml = entries.map((booking) => {
+        const arrival = formatGateTime(booking.arrival_time);
+        const hasSlotHour = booking.slot_hour !== null && booking.slot_hour !== undefined && String(booking.slot_hour).trim() !== '';
+        const slotHour = hasSlotHour && Number.isFinite(Number(booking.slot_hour)) ? `${String(booking.slot_hour).padStart(2, '0')}:00` : '—';
+        const statusText = arrival
+          ? `На территории · прибыл ${escapeHtml(arrival)}`
+          : `Закреплено · ожидается прибытие, слот ${escapeHtml(slotHour)}`;
+        return `<div class="gate-ops-booking"><strong>${escapeHtml(getGateCompanyName(booking))}</strong><small>${statusText}</small></div>`;
+      }).join('');
+      const stateLabel = outsideDirectory
+        ? 'Вне справочника'
+        : (entries.length > 1 ? 'Конфликт' : (entries[0]?.arrival_time ? 'На территории' : 'Закреплено'));
+      return `<article class="gate-ops-gate-card is-busy${conflictClass}${outsideDirectory ? ' is-outside-directory' : ''}"><div class="gate-ops-gate-card-head"><strong>Ворота ${escapeHtml(gateLabel)}</strong><span>${stateLabel}</span></div>${entriesHtml}</article>`;
+    };
+
     if (occupiedList) {
-      occupiedList.innerHTML = occupiedGates.length ? occupiedGates.map((gateLabel) => {
-        const entries = busyByGate.get(normalizeGateKey(gateLabel)) || [];
-        const conflictClass = entries.length > 1 ? ' is-conflict' : '';
-        const entriesHtml = entries.map((booking) => {
-          const arrival = formatGateTime(booking.arrival_time);
-          const hasSlotHour = booking.slot_hour !== null && booking.slot_hour !== undefined && String(booking.slot_hour).trim() !== '';
-          const slotHour = hasSlotHour && Number.isFinite(Number(booking.slot_hour)) ? `${String(booking.slot_hour).padStart(2, '0')}:00` : '—';
-          const statusText = arrival
-            ? `На территории · прибыл ${escapeHtml(arrival)}`
-            : `Закреплено · ожидается прибытие, слот ${escapeHtml(slotHour)}`;
-          return `<div class="gate-ops-booking"><strong>${escapeHtml(getGateCompanyName(booking))}</strong><small>${statusText}</small></div>`;
-        }).join('');
-        const stateLabel = entries.length > 1 ? 'Конфликт' : (entries[0]?.arrival_time ? 'На территории' : 'Закреплено');
-        return `<article class="gate-ops-gate-card is-busy${conflictClass}"><div class="gate-ops-gate-card-head"><strong>Ворота ${escapeHtml(gateLabel)}</strong><span>${stateLabel}</span></div>${entriesHtml}</article>`;
-      }).join('') : '<div class="gate-ops-empty">Сейчас нет занятых ворот.</div>';
+      const configuredCards = occupiedGates.map((gateLabel) => renderOccupiedCard(gateLabel, busyByGate.get(gateLabel) || []));
+      const unlistedCards = unlistedEntries
+        .sort((a, b) => a.label.localeCompare(b.label, 'ru-RU', { numeric: true, sensitivity: 'base' }))
+        .map(({ label, entries }) => renderOccupiedCard(label, entries, true));
+      const cards = [...configuredCards, ...unlistedCards];
+      occupiedList.innerHTML = cards.length ? cards.join('') : '<div class="gate-ops-empty">Сейчас нет занятых ворот.</div>';
     }
 
     if (freeList) {
-      if (!gateDirectoryReady && !gateDirectoryError) {
-        freeList.innerHTML = '<div class="gate-ops-empty">Загрузка списка ворот…</div>';
-      } else if (gateDirectoryError) {
-        freeList.innerHTML = '<div class="gate-ops-empty is-warning">Не удалось загрузить полный список ворот. Свободные ворота не рассчитываются.</div>';
-      } else if (!allGateLabels.length) {
-        freeList.innerHTML = '<div class="gate-ops-empty">В истории пока нет назначенных номеров ворот.</div>';
+      if (!gateSettingsReady) {
+        freeList.innerHTML = '<div class="gate-ops-empty">Загрузка справочника ворот…</div>';
       } else if (!freeGates.length) {
         freeList.innerHTML = '<div class="gate-ops-empty">Свободных ворот нет.</div>';
       } else {
@@ -375,33 +390,34 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (footnote) {
-      footnote.textContent = gateDirectoryError
-        ? 'Не удалось прочитать историю назначений. Показаны занятые ворота из текущих записей; перечень свободных ворот скрыт, чтобы не показывать неполные данные.'
-        : 'Перечень известных ворот формируется по всем ранее назначенным номерам. Ворота считаются занятыми до фиксации времени убытия. Данные обновляются автоматически каждые 30 секунд.';
+      if (gateSettingsError) {
+        footnote.textContent = `Не удалось прочитать настройку количества ворот; временно используется значение по умолчанию: ${configuredGateCount}. Проверьте применение миграции gate_count.`;
+      } else if (unlistedEntries.length) {
+        const outsideLabels = unlistedEntries
+          .map(({ label }) => label)
+          .sort((a, b) => a.localeCompare(b, 'ru-RU', { numeric: true, sensitivity: 'base' }))
+          .map((label) => `«${label}»`).join(', ');
+        footnote.textContent = `Справочник включает ворота 1–${configuredGateCount}. Внимание: активные назначения вне справочника (${outsideLabels}) показаны отдельно; проверьте номера ворот. Ворота освобождаются после фиксации времени убытия.`;
+      } else {
+        footnote.textContent = `Справочник включает ворота 1–${configuredGateCount}. Ворота считаются занятыми до фиксации времени убытия. Данные обновляются автоматически каждые 30 секунд.`;
+      }
     }
   };
 
-  const loadKnownGateDirectory = async () => {
-    const pageSize = 500;
-    let offset = 0;
-    try {
-      while (true) {
-        const { data, error } = await sb.from('bookings')
-          .select('id, gate_number')
-          .not('gate_number', 'is', null)
-          .order('id', { ascending: true })
-          .range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        const rows = data || [];
-        rows.forEach((row) => rememberGate(row.gate_number));
-        if (rows.length < pageSize) break;
-        offset += pageSize;
-      }
-      gateDirectoryReady = true;
-    } catch (error) {
-      gateDirectoryError = error?.message || 'Не удалось загрузить перечень ворот';
-      console.warn('Не удалось загрузить историю номеров ворот для оперативного дашборда:', error);
+  const refreshGateSettings = async () => {
+    if (!gateDashboard) return;
+    const { data, error } = await sb.from('app_settings').select('gate_count').eq('id', 1).maybeSingle();
+    if (error) {
+      gateSettingsError = error.message || 'Не удалось прочитать gate_count';
+      gateSettingsReady = true;
+      console.warn('Не удалось загрузить количество ворот из настроек:', error);
+      renderGateOperationsDashboard();
+      return;
     }
+    const value = Number(data?.gate_count ?? 10);
+    configuredGateCount = Number.isInteger(value) && value >= 1 && value <= 10 ? value : 10;
+    gateSettingsError = '';
+    gateSettingsReady = true;
     renderGateOperationsDashboard();
   };
 
@@ -427,11 +443,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (gateDashboard) {
     renderGateOperationsDashboard();
-    loadKnownGateDirectory();
-    // Любые изменения ворот/прибытия/убытия от других диспетчеров попадут в сводку без перезагрузки страницы.
+    refreshGateSettings();
     if (favoriteFilterActive) refreshGateOperationsDashboard();
+    // Любые изменения ворот/прибытия/убытия и числа ворот попадут в сводку без перезагрузки страницы.
     window.setInterval(() => {
-      if (document.visibilityState === 'visible') refreshGateOperationsDashboard();
+      if (document.visibilityState === 'visible') {
+        refreshGateOperationsDashboard();
+        refreshGateSettings();
+      }
     }, 30000);
   }
 

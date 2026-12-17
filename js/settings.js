@@ -35,6 +35,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   generateOptions('edit_reserveSlots', 0, 12, false); 
   generateOptions('edit_deadline', 1, 48, false);
   generateOptions('edit_returnDeadline', 0, 30, false);
+  generateOptions('edit_gateCount', 1, 10, false);
 
   const dayNames = { 1:'Пн', 2:'Вт', 3:'Ср', 4:'Чт', 5:'Пт', 6:'Сб', 7:'Вс' };
 
@@ -271,6 +272,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('view_returnDeadline').textContent = rDeadline;
       document.getElementById('edit_returnDeadline').value = rDeadline;
 
+      const rawGateCount = Number(data.gate_count ?? 10);
+      const gateCount = Number.isInteger(rawGateCount) && rawGateCount >= 1 && rawGateCount <= 10 ? rawGateCount : 10;
+      document.getElementById('view_gateCount').textContent = gateCount;
+      document.getElementById('edit_gateCount').value = String(gateCount);
+
       const daysArr = data.available_days || [1, 2, 3, 4, 5];
       const activeDaysText = daysArr.map(d => dayNames[d]).join(', ');
       document.getElementById('view_days').textContent = activeDaysText || 'Нет активных дней';
@@ -314,7 +320,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (fieldKey === 'days') {
       newValue = Array.from(document.querySelectorAll('#edit_days input[type="checkbox"]:checked')).map(cb => parseInt(cb.value));
     } else {
-      newValue = parseInt(document.getElementById(`edit_${fieldKey}`).value);
+      newValue = parseInt(document.getElementById(`edit_${fieldKey}`).value, 10);
+    }
+
+    if (fieldKey === 'gateCount' && (!Number.isInteger(newValue) || newValue < 1 || newValue > 10)) {
+      alert('Количество ворот должно быть целым числом от 1 до 10.');
+      return;
     }
 
     const btnSave = document.getElementById(`btnSave_${fieldKey}`);
@@ -350,6 +361,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     { key: 'reserveSlots', db: 'reserve_slots_per_hour' }, 
     { key: 'deadline', db: 'booking_deadline_hours' },
     { key: 'returnDeadline', db: 'return_deadline_days' },
+    { key: 'gateCount', db: 'gate_count' },
     { key: 'days', db: 'available_days' }
   ];
 
