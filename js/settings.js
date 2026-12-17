@@ -338,7 +338,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnSave.style.pointerEvents = 'auto';
 
     if (error) {
-      alert('Ошибка сохранения: ' + error.message);
+      const gateColumnMissing = fieldKey === 'gateCount' && (
+        error.code === 'PGRST204' ||
+        /gate_count[\s\S]*(?:schema cache|schema)/i.test(error.message || '') ||
+        /(?:schema cache|schema)[\s\S]*gate_count/i.test(error.message || '')
+      );
+      if (gateColumnMissing) {
+        alert('Supabase пока не видит поле gate_count. Выполните SQL-файл 20261217_fix_dockslot_gate_count_schema_cache.sql в Supabase → SQL Editor, затем обновите страницу настроек.');
+      } else {
+        alert('Ошибка сохранения: ' + error.message);
+      }
     } else {
       // ОПТИМИЗАЦИЯ: Сброс кэша при сохранении настроек
       sessionStorage.removeItem('app_settings');
