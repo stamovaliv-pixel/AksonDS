@@ -330,8 +330,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const allGateLabels = configuredGateLabels();
     const occupiedGates = allGateLabels.filter((label) => busyByGate.has(label));
     const freeGates = allGateLabels.filter((label) => !busyByGate.has(label));
-    const busyCount = document.getElementById('gateOpsBusyCount');
-    const freeCount = document.getElementById('gateOpsFreeCount');
+    const busyCountBadge = document.getElementById('gateOpsBusyCountBadge');
+    const freeCountBadge = document.getElementById('gateOpsFreeCountBadge');
     const dateNode = document.getElementById('gateOpsDate');
     const updatedNode = document.getElementById('gateOpsUpdated');
     const occupiedList = document.getElementById('gateOpsOccupiedList');
@@ -343,8 +343,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       entries
     }));
 
-    if (busyCount) busyCount.textContent = String(occupiedGates.length + unlistedEntries.length);
-    if (freeCount) freeCount.textContent = gateSettingsReady ? String(freeGates.length) : '—';
+    if (busyCountBadge) {
+      busyCountBadge.textContent = String(occupiedGates.length + unlistedEntries.length);
+      busyCountBadge.setAttribute('aria-label', `Количество занятых ворот: ${occupiedGates.length + unlistedEntries.length}`);
+    }
+    if (freeCountBadge) {
+      freeCountBadge.textContent = gateSettingsReady ? String(freeGates.length) : '—';
+      freeCountBadge.setAttribute('aria-label', gateSettingsReady ? `Количество свободных ворот: ${freeGates.length}` : 'Количество свободных ворот загружается');
+    }
     if (dateNode) dateNode.textContent = document.getElementById('dateDisplay')?.textContent || selectedDate;
     if (updatedNode) {
       const nowLabel = new Intl.DateTimeFormat('ru-RU', {
