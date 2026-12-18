@@ -355,19 +355,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const renderOccupiedCard = (gateLabel, entries, outsideDirectory = false) => {
       const conflictClass = entries.length > 1 ? ' is-conflict' : '';
-      const entriesHtml = entries.map((booking) => {
+      const entryDescriptions = entries.map((booking) => {
         const arrival = formatGateTime(booking.arrival_time);
         const hasSlotHour = booking.slot_hour !== null && booking.slot_hour !== undefined && String(booking.slot_hour).trim() !== '';
         const slotHour = hasSlotHour && Number.isFinite(Number(booking.slot_hour)) ? `${String(booking.slot_hour).padStart(2, '0')}:00` : '—';
-        const statusText = arrival
-          ? `На территории · прибыл ${escapeHtml(arrival)}`
-          : `Закреплено · ожидается прибытие, слот ${escapeHtml(slotHour)}`;
-        return `<div class="gate-ops-booking"><strong>${escapeHtml(getGateCompanyName(booking))}</strong><small>${statusText}</small></div>`;
-      }).join('');
-      const stateLabel = outsideDirectory
-        ? 'Вне справочника'
-        : (entries.length > 1 ? 'Конфликт' : (entries[0]?.arrival_time ? 'На территории' : 'Закреплено'));
-      return `<article class="gate-ops-gate-card is-busy${conflictClass}${outsideDirectory ? ' is-outside-directory' : ''}"><div class="gate-ops-gate-card-head"><strong>Ворота ${escapeHtml(gateLabel)}</strong><span>${stateLabel}</span></div>${entriesHtml}</article>`;
+        const company = getGateCompanyName(booking);
+        const timeLabel = arrival ? `прибыл ${arrival}` : `ожидается ${slotHour}`;
+        return `${company} · ${timeLabel}`;
+      });
+      const fullDescription = entryDescriptions.join(' / ');
+      const firstBooking = entries[0] || {};
+      const firstArrival = formatGateTime(firstBooking.arrival_time);
+      const hasFirstSlotHour = firstBooking.slot_hour !== null && firstBooking.slot_hour !== undefined && String(firstBooking.slot_hour).trim() !== '';
+      const firstSlotHour = hasFirstSlotHour && Number.isFinite(Number(firstBooking.slot_hour)) ? `${String(firstBooking.slot_hour).padStart(2, '0')}:00` : '—';
+      const timeLabel = entries.length > 1
+        ? `Конфликт · ${entries.length}`
+        : (firstArrival ? `Прибыл ${firstArrival}` : `Слот ${firstSlotHour}`);
+      const compactCompanyLine = entries.length > 1
+        ? fullDescription
+        : getGateCompanyName(firstBooking);
+      return `<article class="gate-ops-gate-card is-busy${conflictClass}${outsideDirectory ? ' is-outside-directory' : ''}" title="${escapeHtml(fullDescription)}" aria-label="Ворота ${escapeHtml(gateLabel)}: ${escapeHtml(fullDescription)}"><div class="gate-ops-gate-card-head"><strong>Ворота ${escapeHtml(gateLabel)}</strong></div><div class="gate-ops-card-time">${escapeHtml(timeLabel)}</div><div class="gate-ops-card-summary">${escapeHtml(compactCompanyLine)}</div></article>`;
     };
 
     if (occupiedList) {
