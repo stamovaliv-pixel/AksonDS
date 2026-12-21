@@ -4600,19 +4600,6 @@ Deno.serve(async (req: Request) => {
     if (!profile || profile.is_blocked) return jsonResponse({ error: "Учётная запись не активна." }, 403, cors.headers);
     const role = String(profile.role || "").toLowerCase();
     if (!ALLOWED_ROLES.includes(role as typeof ALLOWED_ROLES[number])) return jsonResponse({ error: "Роль пользователя не поддерживается." }, 403, cors.headers);
-    const accessibleSchema = await getUserAccessibleSchema(userDataClient);
-    // Compatibility adapter for existing deterministic reports. It reflects the
-    // authenticated user's actual PostgreSQL grants, not the legacy Doxi matrix.
-    const userTablePermissions: DoxiTablePermissionMap = new Map(accessibleSchema.map((table) => [table.table_name, {
-      table_name: table.table_name,
-      can_select: table.can_select,
-      can_insert: table.can_insert,
-      can_update: table.can_update,
-      can_delete: table.can_delete,
-      scope_mode: "all" as const,
-      max_rows: MAX_LIVE_ROWS,
-    }]));
-
     const contentType = req.headers.get("Content-Type") || "";
     const isMultipart = /multipart\/form-data/i.test(contentType);
     const declaredLength = Number(req.headers.get("Content-Length") || "0");
@@ -4659,14 +4646,53 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ error: "Не найдены настройки Докси. Сначала примените SQL-миграции Докси v1.8 и v1.9." }, 503, cors.headers);
     }
 
-    // Loaded once per request. A missing or unavailable matrix grants no table access.
-    const tablePermissions = await loadDoxiTablePermissions(adminClient);
+    const allowedRoles = normalizeAllowedRoles(settingsRow.allowed_roles) || ["super_admin"];
 
+    // These two lightweight actions deliberately run before schema/permission discovery.
+    // In particular, get_chat_access must not load every accessible table just to return false.
     if (action === "get_chat_access") {
-      const allowedRoles = normalizeAllowedRoles(settingsRow.allowed_roles) || ["super_admin"];
       return jsonResponse({ allowed: Boolean(settingsRow.enabled) && allowedRoles.includes(role) }, 200, cors.headers);
     }
 
+    if (action === "connection_status") {
+      if (!settingsRow.enabled || !allowedRoles.includes(role)) return jsonResponse({ online: false }, 200, cors.headers);
+      try {
+        const health = await fetch(new URL("/health", tunnelUrl).toString(), {
+          method: "GET",
+          headers: { "X-Akson-Secret": proxySecret },
+          signal: AbortSignal.timeout(4_000),
+        });
+        return jsonResponse({ online: health.ok }, 200, cors.headers);
+      } catch {
+        return jsonResponse({ online: false }, 200, cors.headers);
+      }
+    }
+
+    // While the feature is off, only the Super Admin's global on/off settings remain
+    // available. All user, chat, health-check, history, memory, knowledge and upload
+    // actions are rejected before schema discovery and permission-matrix reads.
+    const disabledSafeActions = new Set(["admin_get_settings", "admin_update_settings"]);
+    if (!settingsRow.enabled && !disabledSafeActions.has(action)) {
+      return jsonResponse({ error: "Докси временно отключена суперадминистратором." }, 403, cors.headers);
+    }
+
+    // Settings-only admin actions do not need user-table schema or the Doxi access matrix.
+    const settingsOnlyAction = action === "admin_get_settings" || action === "admin_update_settings";
+    const accessibleSchema = settingsOnlyAction ? [] : await getUserAccessibleSchema(userDataClient);
+    // Compatibility adapter for existing deterministic reports. It reflects the
+    // authenticated user's actual PostgreSQL grants, not the legacy Doxi matrix.
+    const userTablePermissions: DoxiTablePermissionMap = new Map(accessibleSchema.map((table) => [table.table_name, {
+      table_name: table.table_name,
+      can_select: table.can_select,
+      can_insert: table.can_insert,
+      can_update: table.can_update,
+      can_delete: table.can_delete,
+      scope_mode: "all" as const,
+      max_rows: MAX_LIVE_ROWS,
+    }]));
+
+    // Loaded only for actions that can use the Doxi table catalog.
+    const tablePermissions = settingsOnlyAction ? new Map<string, DoxiTablePermission>() : await loadDoxiTablePermissions(adminClient);
 
     // Explicit public web search is isolated from chat history, memory, files and DockSlot data.
     if (action === "web_search") {
@@ -5249,21 +5275,6 @@ Deno.serve(async (req: Request) => {
     }
 
 
-    if (action === "connection_status") {
-      const allowedRoles = normalizeAllowedRoles(settingsRow.allowed_roles) || ["super_admin"];
-      if (!settingsRow.enabled || !allowedRoles.includes(role)) return jsonResponse({ online: false }, 200, cors.headers);
-      try {
-        const health = await fetch(new URL("/health", tunnelUrl).toString(), {
-          method: "GET",
-          headers: { "X-Akson-Secret": proxySecret },
-          signal: AbortSignal.timeout(4_000),
-        });
-        return jsonResponse({ online: health.ok }, 200, cors.headers);
-      } catch {
-        return jsonResponse({ online: false }, 200, cors.headers);
-      }
-    }
-
     // Legacy clients may still poll this endpoint. Workspace reminders are now
     // surfaced only by the existing admin_overview.js widget on «Рабочий стол».
     if (action === "due_reminders") {
@@ -5463,7 +5474,6 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action !== "chat") return jsonResponse({ error: "Неизвестное действие Докси." }, 400, cors.headers);
-    const allowedRoles = normalizeAllowedRoles(settingsRow.allowed_roles) || ["super_admin"];
     if (!settingsRow.enabled || !allowedRoles.includes(role)) return jsonResponse({ error: "Докси сейчас недоступна для вашей роли." }, 403, cors.headers);
     if (!limitForUser(userId)) return jsonResponse({ error: "Слишком много запросов. Подождите минуту и повторите." }, 429, cors.headers);
     if (inFlightUsers.has(userId)) return jsonResponse({ error: "Докси уже обрабатывает ваш запрос. Дождитесь ответа." }, 429, cors.headers);

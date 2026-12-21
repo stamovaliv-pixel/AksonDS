@@ -16,6 +16,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     status.classList.toggle('is-error', error);
     status.classList.toggle('is-ok', !error);
   };
+  if (window.DOCKSLOT_DOXI_CLIENT_ENABLED !== true) {
+    showStatus('Докси временно отключена. Операции через помощницу недоступны.', true);
+    if (form) form.hidden = true;
+    return;
+  }
   const invoke = async (body) => {
     const { data, error } = await sb.functions.invoke('doxi-chat', { body });
     if (error) throw new Error(error.message || 'Не удалось обратиться к Докси.');

@@ -302,12 +302,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (modelName) modelName.textContent = saved.model || 'Модель подключена';
     if (modelDetails) modelDetails.textContent = saved.deployment || 'Технические сведения доступны только Super Admin.';
     const active = Boolean(saved.enabled);
-    setStatus(active ? 'online' : 'offline', active ? 'Докси активна' : 'Докси отключена', active
-      ? 'Чат доступен ролям: ' + (Array.isArray(saved.allowed_roles) ? saved.allowed_roles.map((role) => roleLabels[role] || role).join(', ') : 'Super Admin') + '. Чтение данных: ' + (saved.live_data_enabled ? 'включено.' : 'выключено.')
-      : 'Глобальный переключатель отключает ответы помощницы.');
+    const clientEnabled = window.DOCKSLOT_DOXI_CLIENT_ENABLED === true;
+    setStatus(active ? 'online' : 'offline', active ? (clientEnabled ? 'Докси активна' : 'Докси заблокирована патчем') : 'Докси отключена', active
+      ? (clientEnabled
+        ? 'Чат доступен ролям: ' + (Array.isArray(saved.allowed_roles) ? saved.allowed_roles.map((role) => roleLabels[role] || role).join(', ') : 'Super Admin') + '. Чтение данных: ' + (saved.live_data_enabled ? 'включено.' : 'выключено.')
+        : 'Серверный переключатель включён, но клиентский виджет временно отключён патчем. Для возврата включите DOCKSLOT_DOXI_CLIENT_ENABLED в js/ai-ds.js и опубликуйте DockSlot.')
+      : 'Глобальный переключатель отключает ответы помощницы. Настройки включения остаются доступны Super Admin.');
     saveMeta.textContent = 'Настройки загружены.';
     saveButton.disabled = true;
-    testButton.disabled = false;
+    testButton.disabled = !active || !clientEnabled;
   };
 
   const loadSettings = async () => {
@@ -366,7 +369,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } finally {
       busy = false;
       saveButton.textContent = 'Сохранить настройки';
-      testButton.disabled = false;
+      testButton.disabled = !(saved?.enabled && window.DOCKSLOT_DOXI_CLIENT_ENABLED === true);
       updateSaveState();
     }
   });
@@ -954,6 +957,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   await loadSettings();
+  const doxiClientEnabled = window.DOCKSLOT_DOXI_CLIENT_ENABLED === true;
+  if (!saved?.enabled || !doxiClientEnabled) {
+    const optionalPanels = ['doxiFoldTableAccess', 'doxiFoldConnection', 'doxiFoldKnowledge', 'doxiFoldLearning', 'doxiFoldThinking', 'doxiFoldMemory'];
+    optionalPanels.forEach((id) => { const panel = $(id); if (panel) panel.hidden = true; });
+    if (historyOpen) historyOpen.hidden = true;
+    if (tableAccessStatus) tableAccessStatus.textContent = 'Панель не загружается, пока Докси отключена.';
+    if (knowledgeStatus) knowledgeStatus.textContent = 'База знаний не загружается, пока Докси отключена.';
+    if (memoryStatus) memoryStatus.textContent = 'Память не загружается, пока Докси отключена.';
+    if (thinkingStatus) thinkingStatus.textContent = 'Комментарии не загружаются, пока Докси отключена.';
+    return;
+  }
   await loadTableAccess();
   await loadKnowledge();
   await loadLearning();

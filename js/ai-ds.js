@@ -1,6 +1,12 @@
 /* Doxi client v3.4.1 — discreet response timing and DockSlot emblem flip.
-   All data access and every mutation are authorized by the Supabase Edge Function. */
+   All data access and every mutation are authorized by the Supabase Edge Function.
+   TEMPORARY CLIENT HARD-STOP: keep false while Doxi is globally disabled.
+   To restore the widget later, set true here AND enable Doxi in Super Admin settings,
+   then publish DockSlot. The Edge Function independently enforces the server setting. */
+window.DOCKSLOT_DOXI_CLIENT_ENABLED = false;
+
 document.addEventListener('DOMContentLoaded', async () => {
+  if (window.DOCKSLOT_DOXI_CLIENT_ENABLED !== true) return;
   const sb = window.supabaseClient;
   if (!sb?.auth || !sb?.functions || typeof window.dockslotGetAuthProfile !== 'function') return;
 
