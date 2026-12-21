@@ -459,10 +459,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshGateSettings();
     if (favoriteFilterActive) refreshGateOperationsDashboard();
     // Любые изменения ворот/прибытия/убытия и числа ворот попадут в сводку без перезагрузки страницы.
+    // Gate count is configuration, not live operational data. Read it once
+    // when the dashboard opens; keep the 30-second refresh for live occupancy.
+    // If an administrator changes the configured gate count, reopening this
+    // day view loads the new value without repeatedly fetching app_settings.
     window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         refreshGateOperationsDashboard();
-        refreshGateSettings();
       }
     }, 30000);
   }
