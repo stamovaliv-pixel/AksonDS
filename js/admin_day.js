@@ -94,12 +94,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   if (isViewer) document.body.classList.add('role-viewer');
-  // ОПТИМИЗАЦИЯ: Кэширование настроек
+  // Load only settings used by this page. gate_count is included in the same
+  // fresh response, so the gate dashboard does not need a second app_settings request.
+  // Write the shared projection to sessionStorage for calendar.js/day.js, but do not
+  // read a cached value here: gate_count must remain fresh when another admin changes it.
+  let settingsFetchedFreshly = false;
   async function getSettings() {
-    const cached = sessionStorage.getItem('app_settings');
-    if (cached) return JSON.parse(cached);
-    const { data } = await sb.from('app_settings').select('*').eq('id', 1).single();
-    if (data) sessionStorage.setItem('app_settings', JSON.stringify(data));
+    const { data, error } = await sb.from('app_settings')
+      .select('slot_start_hour,slot_end_hour,slots_per_hour,reserve_slots_per_hour,available_days,booking_excluded_dates,supply_types,registry_template_url,return_deadline_days,gate_count')
+      .eq('id', 1).single();
+    if (error) {
+      console.warn('Не удалось загрузить настройки страницы дня:', error);
+    }
+    if (data) {
+      settingsFetchedFreshly = true;
+      sessionStorage.setItem('app_settings', JSON.stringify(data));
+    }
     return data || {};
   }
   const settings = await getSettings();
@@ -417,19 +427,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   };
 
-  const refreshGateSettings = async () => {
+  const initializeGateSettings = async () => {
     if (!gateDashboard) return;
-    const { data, error } = await sb.from('app_settings').select('gate_count').eq('id', 1).maybeSingle();
-    if (error) {
-      gateSettingsError = error.message || 'Не удалось прочитать gate_count';
-      gateSettingsReady = true;
-      console.warn('Не удалось загрузить количество ворот из настроек:', error);
-      renderGateOperationsDashboard();
-      return;
+    let gateCountValue = settingsFetchedFreshly ? settings.gate_count : null;
+    if (!settingsFetchedFreshly) {
+      // On a warm shared settings cache, preserve the previous fresh gate_count read
+      // without re-downloading the rest of app_settings.
+      const { data, error } = await sb.from('app_settings').select('gate_count').eq('id', 1).maybeSingle();
+      if (error) {
+        gateSettingsError = error.message || 'Не удалось прочитать gate_count';
+        console.warn('Не удалось загрузить количество ворот из настроек:', error);
+      } else {
+        gateCountValue = data?.gate_count;
+        gateSettingsError = '';
+      }
+    } else {
+      gateSettingsError = '';
     }
-    const value = Number(data?.gate_count ?? 10);
-    configuredGateCount = Number.isInteger(value) && value >= 1 && value <= 10 ? value : 10;
-    gateSettingsError = '';
+    if (gateSettingsError) {
+      configuredGateCount = 10;
+    } else {
+      const value = Number(gateCountValue ?? 10);
+      configuredGateCount = Number.isInteger(value) && value >= 1 && value <= 10 ? value : 10;
+    }
     gateSettingsReady = true;
     renderGateOperationsDashboard();
   };
@@ -456,7 +476,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   if (gateDashboard) {
     renderGateOperationsDashboard();
-    refreshGateSettings();
+    initializeGateSettings();
     if (favoriteFilterActive) refreshGateOperationsDashboard();
     // Любые изменения ворот/прибытия/убытия и числа ворот попадут в сводку без перезагрузки страницы.
     // Gate count is configuration, not live operational data. Read it once

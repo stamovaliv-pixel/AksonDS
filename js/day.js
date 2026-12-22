@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       } catch (_) { /* discard malformed/legacy cache */ }
       sessionStorage.removeItem('app_settings');
     }
-    const { data, error } = await sb.from('app_settings').select('*').eq('id', 1).single();
+    const { data, error } = await sb.from('app_settings').select('slot_start_hour,slot_end_hour,slots_per_hour,reserve_slots_per_hour,available_days,booking_excluded_dates,supply_types,registry_template_url,return_deadline_days,gate_count').eq('id', 1).single();
     if (error) console.error('Не удалось загрузить системные настройки:', error);
     if (data) sessionStorage.setItem('app_settings', JSON.stringify(data));
     return data || {};

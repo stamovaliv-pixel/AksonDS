@@ -98,8 +98,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (cached) {
       try {
         const parsed = JSON.parse(cached);
-        if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'slots_per_hour')
-          && Object.prototype.hasOwnProperty.call(parsed, 'reserve_slots_per_hour')) {
+        const requiredSettings = [
+          'slot_start_hour', 'slot_end_hour', 'slots_per_hour', 'reserve_slots_per_hour',
+          'available_days', 'booking_excluded_dates', 'supply_types', 'registry_template_url',
+          'return_deadline_days', 'gate_count'
+        ];
+        if (parsed && requiredSettings.every((field) => Object.prototype.hasOwnProperty.call(parsed, field))) {
           return parsed;
         }
       } catch (_) { /* discard malformed or outdated cache */ }
@@ -107,7 +111,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const { data, error } = await sb.from('app_settings')
-      .select('slot_start_hour, slot_end_hour, slots_per_hour, reserve_slots_per_hour, available_days, supply_types')
+      .select('slot_start_hour,slot_end_hour,slots_per_hour,reserve_slots_per_hour,available_days,booking_excluded_dates,supply_types,registry_template_url,return_deadline_days,gate_count')
       .eq('id', 1)
       .single();
     if (error) console.error('[DockSlot admin calendar] Не удалось загрузить настройки вместимости:', error);
