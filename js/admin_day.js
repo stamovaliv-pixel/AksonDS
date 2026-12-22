@@ -286,14 +286,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 1. Загрузка данных
   let bookingsQuery = sb
     .from('bookings')
-    .select('id, profile_id, slot_date, slot_hour, order_number, order_type, supply_type, supply_types, arrival_time, departure_time, gate_number, is_tk, comment, registry_file_url, profiles(company_name, inn)')
+    // created_at is the stable display sequence. Without ORDER BY, PostgREST
+    // may return rows in a different order after another user inserts a booking,
+    // which moves cards between visual slots and makes gate/time fields appear
+    // to belong to another supplier. The values themselves remain on booking.id.
+    .select('id, profile_id, slot_date, slot_hour, created_at, order_number, order_type, supply_type, supply_types, arrival_time, departure_time, gate_number, is_tk, comment, registry_file_url, profiles(company_name, inn)')
     .eq('slot_date', selectedDate)
     .eq('status', 'active');
   if (favoriteFilterActive) {
     const ids = [...favoriteSupplierIds];
     bookingsQuery = ids.length ? bookingsQuery.in('profile_id', ids) : bookingsQuery.eq('profile_id', '00000000-0000-0000-0000-000000000000');
   }
-  const { data: bookings } = await bookingsQuery;
+  // Stable order within each hour: older bookings keep their visual position;
+  // a newly created booking is appended to the next available card of its lane.
+  bookingsQuery = bookingsQuery
+    .order('slot_hour', { ascending: true })
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true });
+  const { data: bookings, error: bookingsLoadError } = await bookingsQuery;
+  if (bookingsLoadError) {
+    console.error('Не удалось загрузить записи выбранного дня:', bookingsLoadError);
+    alert('Не удалось загрузить записи выбранного дня. Обновите страницу.');
+    return;
+  }
 
   // Оперативный дашборд ворот доступен администраторам и не зависит от фильтра избранных поставщиков.
   const gateDashboard = isAdmin ? document.getElementById('gateOperationsDashboard') : null;
@@ -590,7 +605,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   for (const hour of visibleHours) {
     const isPulsExtraHour = hour < startHour || hour > endHour;
-    const hourBookings = (bookings || []).filter(b => Number(b.slot_hour) === hour && (!isPulsExtraHour || isPulsReturnBooking(b)));
+    const hourBookings = (bookings || [])
+      .filter(b => Number(b.slot_hour) === hour && (!isPulsExtraHour || isPulsReturnBooking(b)))
+      .slice()
+      // Defensive client-side ordering keeps the same result even if the source
+      // later changes or a local transformation reorders the response array.
+      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || ''))
+        || String(a.id || '').localeCompare(String(b.id || '')));
     const block = document.createElement('div');
     block.className = `hour-block${isPulsExtraHour ? ' puls-extra-hour-block' : ''}`;
     block.dataset.slotHour = String(hour);
