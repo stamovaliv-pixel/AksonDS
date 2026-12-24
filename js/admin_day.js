@@ -652,7 +652,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const chatLinkHtml = canUseMessenger ? `<button type="button" class="ak-chat-booking-link is-disabled" data-chat-booking-link="${escapeHtml(b.id)}" title="Нет адресного сообщения по этой записи" aria-label="Нет адресного сообщения по этой записи" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.4a8.5 8.5 0 0 1-8.7 8.1 9.5 9.5 0 0 1-3.8-.8L3 20l1.4-4.3a7.8 7.8 0 0 1-1.1-4.3A8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 8.5 8.4Z"/><path d="M8 11.5h.1m3.9 0h.1m3.9 0h.1"/></svg></button>` : '';
 
       const dataStr = encodeURIComponent(JSON.stringify({
-        id: b.id, profileId: b.profile_id, slotDate: b.slot_date, hour: b.slot_hour, doc: b.order_number,
+        id: b.id, profileId: b.profile_id, slotDate: b.slot_date, hour: b.slot_hour, doc: b.order_number, createdAt: b.created_at,
         sTypesRaw: b.supply_types?.length ? b.supply_types : [b.supply_type], oTypeRaw: b.order_type,
         fullCompany: `${compName} (ИНН: ${b.profiles?.inn || ''})`,
         is_tk: b.is_tk, comment: b.comment, registry_file_url: b.registry_file_url
@@ -856,10 +856,211 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('closeEditModal').onclick = () => editModal.style.display = 'none';
   document.getElementById('closeCreateModal').onclick = () => createModal.style.display = 'none';
 
+  const btnHistoryIcon = document.getElementById('btnHistoryIcon');
   const btnEditIcon = document.getElementById('btnEditIcon');
   const btnSaveIcon = document.getElementById('btnSaveIcon');
   const btnDeleteIcon = document.getElementById('btnDeleteIcon');
   const fieldset = document.getElementById('mFieldset');
+  const bookingHistoryModal = document.getElementById('bookingHistoryModal');
+  const bookingHistoryState = document.getElementById('bookingHistoryState');
+  const bookingHistoryList = document.getElementById('bookingHistoryList');
+  const bookingHistoryNote = document.getElementById('bookingHistoryNote');
+  const bookingHistorySubtitle = document.getElementById('bookingHistorySubtitle');
+  const canViewBookingHistory = ['admin', 'super_admin', 'operator'].includes(String(profile.role || '').toLowerCase());
+  let bookingHistoryRequestId = 0;
+
+  if (btnHistoryIcon && !canViewBookingHistory) btnHistoryIcon.style.display = 'none';
+
+  const closeBookingHistoryModal = () => {
+    bookingHistoryRequestId += 1;
+    if (bookingHistoryModal) bookingHistoryModal.style.display = 'none';
+    if (btnHistoryIcon) btnHistoryIcon.disabled = false;
+  };
+  document.getElementById('closeBookingHistory')?.addEventListener('click', closeBookingHistoryModal);
+  bookingHistoryModal?.addEventListener('click', (event) => {
+    if (event.target === bookingHistoryModal) closeBookingHistoryModal();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && bookingHistoryModal?.style.display === 'flex') closeBookingHistoryModal();
+  });
+
+  const bookingHistoryRoleLabel = (role) => ({
+    admin: 'Администратор', super_admin: 'Суперадминистратор', operator: 'Диспетчер', supplier: 'Поставщик', viewer: 'Наблюдатель', service: 'Системная операция'
+  }[String(role || '').toLowerCase()] || 'Пользователь');
+  const bookingHistoryFieldLabel = (key) => ({
+    profile_id: 'Поставщик', slot_date: 'Дата приезда', slot_hour: 'Время слота', order_number: 'Номер документа',
+    order_type: 'Тип документа', supply_type: 'Тип поставки', supply_types: 'Типы поставки', is_tk: 'Транспортная компания',
+    comment: 'Комментарий', status: 'Статус', arrival_time: 'Время прибытия', departure_time: 'Время убытия',
+    gate_number: 'Ворота', registry_file_url: 'Реестр'
+  }[key] || key);
+  const formatBookingHistoryValue = (key, value) => {
+    if (value === null || value === undefined || value === '') return '—';
+    if (key === 'registry_file_url') return value ? 'Файл прикреплён' : 'Файл отсутствует';
+    if (key === 'profile_id') return 'Поставщик изменён';
+    if (key === 'is_tk') return value ? 'Да' : 'Нет';
+    if (key === 'slot_date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+      const [, year, month, day] = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/) || [];
+      return day ? `${day}.${month}.${year}` : String(value);
+    }
+    if (key === 'slot_hour' && Number.isFinite(Number(value))) return `${String(value).padStart(2, '0')}:00`;
+    if (key === 'arrival_time' || key === 'departure_time') return String(value).slice(0, 5);
+    if (key === 'order_type') return ({ order: 'Заказ', upd: 'УПД', etrn: 'ЭТрН' })[value] || String(value);
+    if (key === 'supply_types' && Array.isArray(value)) return value.map((item) => supplyTypes[item] || item).join(', ') || '—';
+    if (key === 'supply_type') return supplyTypes[value] || String(value);
+    if (Array.isArray(value)) return value.join(', ');
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  };
+  const formatBookingHistoryTimestamp = (value) => {
+    if (!value) return 'Время неизвестно';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Время неизвестно';
+    return new Intl.DateTimeFormat('ru-RU', {
+      timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).format(date);
+  };
+  const makeBookingHistoryChange = (container, key, oldValue, newValue) => {
+    const row = document.createElement('div');
+    row.className = 'booking-history-change';
+    const label = document.createElement('span');
+    label.className = 'booking-history-change-label';
+    label.textContent = bookingHistoryFieldLabel(key);
+    const values = document.createElement('span');
+    values.className = 'booking-history-change-value';
+    if (key === 'profile_id') {
+      values.textContent = 'Поставщик изменён';
+    } else {
+      const oldNode = document.createElement('span');
+      oldNode.className = 'booking-history-change-old';
+      oldNode.textContent = formatBookingHistoryValue(key, oldValue);
+      const arrow = document.createTextNode(' → ');
+      const newNode = document.createElement('span');
+      newNode.className = 'booking-history-change-new';
+      newNode.textContent = formatBookingHistoryValue(key, newValue);
+      values.append(oldNode, arrow, newNode);
+    }
+    row.append(label, values);
+    container.appendChild(row);
+  };
+
+  const renderBookingHistory = (rows, bookingData) => {
+    bookingHistoryList.innerHTML = '';
+    const events = Array.isArray(rows) ? [...rows] : [];
+    // Pre-migration rows have a reliable created_at but no audit actor. Show that fact
+    // without inventing an author; subsequent changes are still shown from the audit table.
+    if (!events.some((item) => item.event_type === 'create') && bookingData?.createdAt) {
+      events.push({
+        event_type: 'legacy_create', created_at: bookingData.createdAt,
+        actor_name: 'Автор не сохранён в прежней версии', actor_role: '', event_source: 'legacy',
+        booking_snapshot: { order_number: bookingData.doc || '', slot_date: bookingData.slotDate || '', slot_hour: bookingData.hour }
+      });
+    }
+    events.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+    if (!events.length) {
+      bookingHistoryState.textContent = 'Для этой записи пока нет событий истории.';
+      bookingHistoryState.hidden = false;
+      return;
+    }
+    bookingHistoryState.hidden = true;
+
+    events.forEach((event) => {
+      const card = document.createElement('article');
+      card.className = 'booking-history-event';
+      const head = document.createElement('div');
+      head.className = 'booking-history-event-head';
+      const title = document.createElement('div');
+      title.className = 'booking-history-event-title';
+      title.textContent = ({
+        create: 'Запись создана', legacy_create: 'Запись создана', update: 'Изменение записи', delete: 'Запись удалена'
+      })[event.event_type] || 'Событие записи';
+      const time = document.createElement('time');
+      time.className = 'booking-history-event-time';
+      time.textContent = formatBookingHistoryTimestamp(event.created_at);
+      head.append(title, time);
+      card.appendChild(head);
+
+      const actor = document.createElement('div');
+      actor.className = 'booking-history-event-actor';
+      const actorName = String(event.actor_name || (event.event_source === 'legacy' ? 'Автор неизвестен' : 'Пользователь не определён'));
+      const roleLabel = event.actor_role && event.actor_role !== 'service' ? ` · ${bookingHistoryRoleLabel(event.actor_role)}` : '';
+      actor.textContent = `Кто: ${actorName}${roleLabel}`;
+      card.appendChild(actor);
+
+      const details = document.createElement('div');
+      details.className = 'booking-history-changes';
+      let detailCount = 0;
+      if (event.event_type === 'update' && event.changed_fields && typeof event.changed_fields === 'object') {
+        Object.entries(event.changed_fields).forEach(([key, change]) => {
+          if (!change || typeof change !== 'object') return;
+          makeBookingHistoryChange(details, key, change.old, change.new);
+          detailCount += 1;
+        });
+      } else if (event.event_type === 'create' || event.event_type === 'legacy_create') {
+        const snapshot = event.booking_snapshot || {};
+        if (snapshot.order_number) { makeBookingHistoryChange(details, 'order_number', null, snapshot.order_number); detailCount += 1; }
+        if (snapshot.slot_date) { makeBookingHistoryChange(details, 'slot_date', null, snapshot.slot_date); detailCount += 1; }
+        if (snapshot.slot_hour !== null && snapshot.slot_hour !== undefined) { makeBookingHistoryChange(details, 'slot_hour', null, snapshot.slot_hour); detailCount += 1; }
+      } else if (event.event_type === 'delete') {
+        const snapshot = event.booking_snapshot || {};
+        if (snapshot.order_number) { makeBookingHistoryChange(details, 'order_number', snapshot.order_number, '—'); detailCount += 1; }
+      }
+      if (detailCount) card.appendChild(details);
+      if (event.event_source === 'service') {
+        const source = document.createElement('div');
+        source.className = 'booking-history-event-actor';
+        source.textContent = 'Источник: системная операция / интеграция';
+        card.appendChild(source);
+      }
+      bookingHistoryList.appendChild(card);
+    });
+
+    if (rows.length >= 100) {
+      bookingHistoryNote.hidden = false;
+      bookingHistoryNote.textContent = 'Показаны последние 100 событий этой записи.';
+    } else {
+      bookingHistoryNote.hidden = true;
+      bookingHistoryNote.textContent = '';
+    }
+  };
+
+  const openBookingHistory = async (bookingData) => {
+    if (!canViewBookingHistory || !bookingHistoryModal || !bookingData?.id) return;
+    const requestId = ++bookingHistoryRequestId;
+    bookingHistoryList.innerHTML = '';
+    bookingHistoryNote.hidden = true;
+    bookingHistoryState.hidden = false;
+    bookingHistoryState.textContent = 'Загрузка истории…';
+    bookingHistorySubtitle.textContent = `${bookingData.fullCompany || 'Поставщик'} · ${bookingData.doc || 'Без номера документа'}`;
+    bookingHistoryModal.style.display = 'flex';
+    btnHistoryIcon.disabled = true;
+
+    try {
+      // One explicit, narrow read per click. No polling, realtime channel or calendar-wide history fetch.
+      const { data, error } = await sb.from('booking_history')
+        .select('event_type, actor_name, actor_role, event_source, changed_fields, booking_snapshot, created_at')
+        .eq('booking_id', bookingData.id)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (requestId !== bookingHistoryRequestId) return;
+      if (error) throw error;
+      renderBookingHistory(data || [], bookingData);
+    } catch (error) {
+      if (requestId !== bookingHistoryRequestId) return;
+      bookingHistoryState.hidden = false;
+      bookingHistoryState.textContent = /booking_history|relation|does not exist|schema cache/i.test(String(error?.message || ''))
+        ? 'Журнал истории ещё не подключён. Сначала выполните SQL-патч из папки supabase/migrations.'
+        : 'Не удалось загрузить историю. Проверьте соединение и права доступа.';
+    } finally {
+      if (requestId === bookingHistoryRequestId) btnHistoryIcon.disabled = false;
+    }
+  };
+
+  btnHistoryIcon?.addEventListener('click', () => {
+    if (!canViewBookingHistory || !currentEditBooking) return;
+    openBookingHistory(currentEditBooking);
+  });
 
   if(btnEditIcon) {
     btnEditIcon.onclick = () => {
@@ -895,6 +1096,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         btnEditIcon.style.display = 'flex';
         btnSaveIcon.style.display = 'none';
       }
+      if (btnHistoryIcon) btnHistoryIcon.style.display = canViewBookingHistory ? 'flex' : 'none';
       
       document.getElementById('mId').value = data.id;
       document.getElementById('mCompany').innerText = data.fullCompany;

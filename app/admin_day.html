@@ -121,6 +121,31 @@
     .icon-btn.save-btn { color: #10b981; border-color: #10b981; background: #ecfdf5; }
     .icon-btn.save-btn:hover { background: #d1fae5; }
     .icon-btn.delete-btn:hover { background: #fef2f2; color: #ef4444; border-color: #fca5a5; }
+    .booking-history-trigger { width: 34px; height: 34px; padding: 0; color: #64748b; }
+    .booking-history-trigger:hover { color: #2563eb; border-color: #93c5fd; background: #eff6ff; }
+    .booking-history-i { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border: 1.6px solid currentColor; border-radius: 50%; box-sizing: border-box; font-family: Georgia, serif; font-size: 13px; font-style: italic; font-weight: 700; line-height: 1; }
+    .booking-history-overlay { z-index: 10001; }
+    .booking-history-content { max-width: 650px; }
+    .booking-history-subtitle { display: block; margin-top: 3px; color: var(--color-text-muted, #64748b); font-size: 12px; font-weight: 400; }
+    .booking-history-state { padding: 18px 12px; color: var(--color-text-muted, #64748b); font-size: 13px; text-align: center; }
+    .booking-history-list { display: flex; flex-direction: column; gap: 10px; }
+    .booking-history-event { padding: 12px 13px; border: 1px solid var(--color-border, #e2e8f0); border-radius: 9px; background: var(--color-surface, #fff); }
+    .booking-history-event-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .booking-history-event-title { color: var(--color-text-main, #1e293b); font-size: 13px; font-weight: 700; }
+    .booking-history-event-time { flex: 0 0 auto; color: var(--color-text-muted, #64748b); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+    .booking-history-event-actor { margin-top: 5px; color: var(--color-text-muted, #64748b); font-size: 12px; }
+    .booking-history-changes { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--color-border, #e2e8f0); }
+    .booking-history-change { display: grid; grid-template-columns: minmax(105px,  .34fr) minmax(0, 1fr); gap: 9px; font-size: 12px; line-height: 1.4; }
+    .booking-history-change-label { color: var(--color-text-muted, #64748b); font-weight: 600; }
+    .booking-history-change-value { min-width: 0; color: var(--color-text-main, #334155); overflow-wrap: anywhere; }
+    .booking-history-change-old { color: #dc6666; }
+    .booking-history-change-new { color: #15966a; }
+    .booking-history-note { margin-top: 10px; color: var(--color-text-muted, #64748b); font-size: 11px; line-height: 1.4; }
+    @media (max-width: 480px) {
+      .booking-history-event-head { flex-direction: column; gap: 3px; }
+      .booking-history-event-time { text-align: left; }
+      .booking-history-change { grid-template-columns: 1fr; gap: 2px; }
+    }
     .close-btn { background: none; border: none; font-size: 24px; line-height: 1; color: #94a3b8; cursor: pointer; padding: 0 4px; margin-left: 5px; transition: 0.2s; }
     .close-btn:hover { color: #ef4444; }
     
@@ -301,6 +326,9 @@
       <div class="modal-header">
         <h3 id="mTitle">Подробности записи</h3>
         <div class="modal-actions">
+          <button type="button" class="icon-btn booking-history-trigger" id="btnHistoryIcon" title="История записи" aria-label="История записи" style="display:none;">
+            <span class="booking-history-i" aria-hidden="true">i</span>
+          </button>
           <button type="button" class="icon-btn viewer-hide" id="btnEditIcon" title="Изменить">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
           </button>
@@ -372,6 +400,21 @@
           Скачать текущий реестр
         </a>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay booking-history-overlay" id="bookingHistoryModal" role="dialog" aria-modal="true" aria-labelledby="bookingHistoryTitle">
+    <div class="modal-content booking-history-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="bookingHistoryTitle">История записи</h3>
+          <span class="booking-history-subtitle" id="bookingHistorySubtitle"></span>
+        </div>
+        <button type="button" class="close-btn" id="closeBookingHistory" title="Закрыть" aria-label="Закрыть">&times;</button>
+      </div>
+      <div class="booking-history-state" id="bookingHistoryState" role="status" aria-live="polite">Загрузка истории…</div>
+      <div class="booking-history-list" id="bookingHistoryList"></div>
+      <div class="booking-history-note" id="bookingHistoryNote" hidden></div>
     </div>
   </div>
 
@@ -449,7 +492,7 @@
   <script src="../js/admin-navigation.js?v=20261124-messenger-v1-4"></script>
   <script src="../js/load-advisory.js?v=auth-session-guard-v1"></script>
   <script src="../js/vzu-documents.js?v=20261126-v1"></script>
-  <script src="../js/admin_day.js?v=20261222-stable-booking-order-v1"></script>
+  <script src="../js/admin_day.js?v=20261224-booking-history-v1"></script>
   
   <script src="../js/ai-ds.js?v=20261221-doxi-off-patch-1"></script>
   <script src="../js/chat.js?v=20261127-messenger-v1-20"></script>
