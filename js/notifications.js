@@ -57,14 +57,30 @@ document.addEventListener('DOMContentLoaded', () => {
   // a real authenticated session for the same user whose inbox is being shown.
   // getSession() reads the SDK-managed session and performs its normal refresh
   // flow when needed; it does not expose or accept an arbitrary client identity.
-  const hasCurrentAuthenticatedSession = async () => {
-    if (!user?.id || typeof sb.auth.getSession !== 'function') return false;
+  const getCurrentAuthenticatedSession = async () => {
+    if (!user?.id || typeof sb.auth.getSession !== 'function') return null;
     try {
       const { data, error } = await sb.auth.getSession();
       const session = data?.session;
-      return !error
-        && Boolean(session?.access_token)
-        && String(session?.user?.id || '') === String(user.id);
+      if (error
+          || !session?.access_token
+          || String(session?.user?.id || '') !== String(user.id)) return null;
+      return session;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  const hasCurrentAuthenticatedSession = async () => Boolean(await getCurrentAuthenticatedSession());
+
+  // Keep the Realtime WebSocket on the same verified JWT as the Auth session.
+  // Without this, a newly-created channel can be validated as `anon` even while
+  // the REST/Auth client already has a signed-in session.
+  const syncRealtimeAuth = async (session) => {
+    if (!session?.access_token || typeof sb.realtime?.setAuth !== 'function') return false;
+    try {
+      await sb.realtime.setAuth(session.access_token);
+      return true;
     } catch (_) {
       return false;
     }
@@ -132,9 +148,16 @@ document.addEventListener('DOMContentLoaded', () => {
           // Supabase invokes auth callbacks while holding its internal auth lock.
           // Defer all SDK calls until after the callback returns to avoid lock re-entry.
           window.setTimeout(async () => {
-            if (!await hasCurrentAuthenticatedSession()) {
+            const session = await getCurrentAuthenticatedSession();
+            if (!session) {
               fallbackPausedForAuth = true;
               stopFallbackPolling();
+              return;
+            }
+            // TOKEN_REFRESHED must update an already-open Realtime socket too.
+            if (!await syncRealtimeAuth(session)) {
+              removeRealtimeChannel();
+              await startFallbackPolling();
               return;
             }
             if (!realtimeChannel) await setupRealtime();
@@ -986,13 +1009,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // paused after an authorization error. Only polling is gated by that flag.
     if (!user?.id || realtimeChannel || realtimeStartPromise) return;
     realtimeStartPromise = (async () => {
-      if (!await hasCurrentAuthenticatedSession()) {
+      const session = await getCurrentAuthenticatedSession();
+      if (!session) {
         fallbackPausedForAuth = true;
         stopFallbackPolling();
         return;
       }
       if (!user?.id || realtimeChannel) return;
-      if (typeof sb.channel !== 'function') {
+      if (typeof sb.channel !== 'function' || !await syncRealtimeAuth(session)) {
+        // Keep notifications usable via the existing authenticated REST fallback;
+        // never open a filtered channel with an unauthenticated Realtime JWT.
         await startFallbackPolling();
         return;
       }
